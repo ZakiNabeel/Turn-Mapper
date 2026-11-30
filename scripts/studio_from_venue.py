@@ -18,7 +18,7 @@ from pathlib import Path
 
 from turn_mapper.api import convert, load_package
 from turn_mapper.config import load_venue_config
-from turn_mapper.studio.project import Studio
+from turn_mapper.studio.project import Studio, write_json_atomic
 
 
 def expand_connections(cfg, floors: list[dict]) -> list[dict]:
@@ -100,7 +100,7 @@ def main() -> None:
         rec = st.floor(pid, fid)
         rec["auto_warnings"] = []
         st._put_floor(pid, rec)
-        (st.fdir(pid, fid) / "auto.json").write_text(json.dumps(fdict, indent=1))
+        write_json_atomic(st.fdir(pid, fid) / "auto.json", fdict)
         r = st.save_floor_json(pid, fid, fdict)["record"]["summary"]
         floors.append({"id": fid, "building": spec.building, "level": spec.level})
         print(

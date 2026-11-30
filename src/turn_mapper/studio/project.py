@@ -10,16 +10,26 @@ A project is a folder::
                          masks.png   label map 0 outside, 1 wall, 2 floor (auto, or hand-corrected)
                          auto.json   last automatic floor.json (metres)
                          floor.json  current floor.json, including manual edits
+                         floor.json.bak               the version before the last save
+                         floor.before-run-<time>.json a hand-edited map that a Run replaced
 
 Everything the app imports comes from ``floor.json``, so manual edits always survive export. Coordinates
 in ``floor.json`` are metres (``px * scale``, y down, origin at the image's top-left), as in the contract.
+
+The server answers requests on several threads, so every JSON file is written whole (temp file + rename)
+and the edits of one floor run one at a time (``Studio.lock``).
 """
 
 from __future__ import annotations
 
+import functools
 import io
 import json
+import os
 import re
+import shutil
+import sys
+import threading
 import time
 import zipfile
 from dataclasses import replace
@@ -57,6 +67,55 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def write_json_atomic(path: Path, obj, backup: bool = False) -> None:
+    """Write JSON so that no reader ever sees half a file: a temp file next to it, then one rename.
+    ``backup`` first copies the current version to ``<name>.bak``."""
+    path = Path(path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(obj, indent=1))
+    if backup and path.exists():
+        try:
+            shutil.copyfile(path, path.with_name(path.name + ".bak"))
+        except OSError:
+            pass
+    for i in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:  # Windows: a reader has the file open for a moment
+            time.sleep(0.05 * (i + 1))
+    os.replace(tmp, path)
+
+
+def read_json(path: Path):
+    """Read a Studio JSON file. A file damaged by two overlapping in-place writes (Studio before atomic
+    writes) holds one complete document followed by the tail of the other: the complete one is kept,
+    and the damaged file is copied aside as ``<name>.damaged-<time>``."""
+    path = Path(path)
+    raw = path.read_text()
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as e:
+        if e.msg != "Extra data":
+            raise
+    obj, end = json.JSONDecoder().raw_decode(raw, len(raw) - len(raw.lstrip()))
+    path.with_name(f"{path.name}.damaged-{datetime.now(UTC):%Y%m%dT%H%M%S}").write_text(raw)
+    write_json_atomic(path, obj)
+    print(f"TURN Studio: repaired {path} (kept the first {end} of {len(raw)} characters)", file=sys.stderr)
+    return obj
+
+
+def _floor_op(fn):
+    """Edits of one floor run one at a time; a request for the same floor waits for the one before."""
+
+    @functools.wraps(fn)
+    def wrap(self, pid, fid, *a, **k):
+        with self.lock(pid, fid):
+            return fn(self, pid, fid, *a, **k)
+
+    return wrap
+
+
 def _read_png(path: Path, flags=cv2.IMREAD_COLOR) -> np.ndarray:
     a = cv2.imread(str(path), flags)
     if a is None:
@@ -68,22 +127,32 @@ class Studio:
     def __init__(self, root: str | Path):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
+        self._locks: dict[tuple[str, str | None], threading.RLock] = {}
+        self._locks_guard = threading.Lock()
+
+    def lock(self, pid: str, fid: str | None = None) -> threading.RLock:
+        """Per-floor lock (``fid``) or per-project lock (``project.json``). Order: floor, then project."""
+        key = (_slug(pid), _slug(fid) if fid else None)
+        with self._locks_guard:
+            return self._locks.setdefault(key, threading.RLock())
 
     # ---------------- projects ----------------
     def list_projects(self) -> list[dict]:
         out = []
         for p in sorted(self.root.glob("*/project.json"), key=lambda x: x.stat().st_mtime, reverse=True):
-            d = json.loads(p.read_text())
+            d = read_json(p)
             out.append(
                 {"id": d["id"], "name": d["name"], "floors": len(d["floors"]), "updated": d.get("updated")}
             )
         return out
 
     def create_project(self, name: str) -> dict:
-        pid = _slug(name)
-        base, i = pid, 2
-        while (self.root / pid).exists():
-            pid, i = f"{base}-{i}", i + 1
+        with self.lock(""):
+            pid = _slug(name)
+            base, i = pid, 2
+            while (self.root / pid).exists():
+                pid, i = f"{base}-{i}", i + 1
+            (self.root / pid / "input").mkdir(parents=True)
         d = {
             "id": pid,
             "name": name.strip() or pid,
@@ -94,7 +163,6 @@ class Studio:
             "buildings": [],
             "floors": [],
         }
-        (self.root / pid / "input").mkdir(parents=True)
         self._save(d)
         return d
 
@@ -102,11 +170,11 @@ class Studio:
         p = self.root / _slug(pid) / "project.json"
         if not p.exists():
             raise KeyError(f"no project {pid}")
-        return json.loads(p.read_text())
+        return read_json(p)
 
     def _save(self, d: dict) -> None:
         d["updated"] = _now()
-        (self.root / d["id"] / "project.json").write_text(json.dumps(d, indent=1))
+        write_json_atomic(self.root / d["id"] / "project.json", d)
 
     def pdir(self, pid: str) -> Path:
         return self.root / _slug(pid)
@@ -118,7 +186,6 @@ class Studio:
 
     # ---------------- files ----------------
     def add_file(self, pid: str, filename: str, data: bytes) -> dict:
-        d = self.project(pid)
         name = Path(filename).name
         if Path(name).suffix.lower() not in ACCEPT:
             raise ValueError(f"unsupported file type {Path(name).suffix}; use PDF, image, DXF or SVG")
@@ -128,8 +195,10 @@ class Studio:
             dest = dwg_to_dxf(dest, dest.parent)
             name = dest.name
         info = inspect_file(str(dest))
-        d["files"] = [f for f in d["files"] if f["name"] != name] + [{"name": name, "kind": info["kind"]}]
-        self._save(d)
+        with self.lock(pid):
+            d = self.project(pid)
+            d["files"] = [f for f in d["files"] if f["name"] != name] + [{"name": name, "kind": info["kind"]}]
+            self._save(d)
         return info
 
     def inspect(self, pid: str, name: str) -> dict:
@@ -172,23 +241,31 @@ class Studio:
         raise KeyError(f"no floor {fid}")
 
     def _put_floor(self, pid: str, rec: dict) -> dict:
-        d = self.project(pid)
-        d["floors"] = [f for f in d["floors"] if f["id"] != rec["id"]] + [rec]
-        d["floors"].sort(key=lambda f: (f["building"], f["level"], f["id"]))
-        if rec["building"] not in {b["id"] for b in d["buildings"]}:
-            d["buildings"].append({"id": rec["building"], "name": f"{rec['building']} Block"})
-        self._save(d)
+        with self.lock(pid):
+            d = self.project(pid)
+            d["floors"] = [f for f in d["floors"] if f["id"] != rec["id"]] + [rec]
+            d["floors"].sort(key=lambda f: (f["building"], f["level"], f["id"]))
+            if rec["building"] not in {b["id"] for b in d["buildings"]}:
+                d["buildings"].append({"id": rec["building"], "name": f"{rec['building']} Block"})
+            self._save(d)
         return rec
 
     def add_floor(self, pid: str, body: dict) -> dict:
-        d = self.project(pid)
-        src = Path(body["source"]).name
-        if src not in {f["name"] for f in d["files"]}:
-            raise ValueError(f"upload {src} first")
-        fid = _slug(body.get("id") or f"F{len(d['floors']) + 1}")
-        if any(f["id"] == fid for f in d["floors"]):
-            raise ValueError(f"floor id {fid} already exists")
-        rec = {
+        with self.lock(pid):
+            d = self.project(pid)
+            src = Path(body["source"]).name
+            if src not in {f["name"] for f in d["files"]}:
+                raise ValueError(f"upload {src} first")
+            fid = _slug(body.get("id") or f"F{len(d['floors']) + 1}")
+            if any(f["id"] == fid for f in d["floors"]):
+                raise ValueError(f"floor id {fid} already exists")
+            self._put_floor(pid, self._new_floor_record(fid, src, body))
+        self.prepare(pid, fid)
+        return self.floor(pid, fid)
+
+    @staticmethod
+    def _new_floor_record(fid: str, src: str, body: dict) -> dict:
+        return {
             "id": fid,
             "building": _slug(body.get("building") or "B1"),
             "level": int(body.get("level", 0)),
@@ -205,10 +282,8 @@ class Studio:
             "source_meta": {},
             "stats": {},
         }
-        self._put_floor(pid, rec)
-        self.prepare(pid, fid)
-        return self.floor(pid, fid)
 
+    @_floor_op
     def update_floor_meta(self, pid: str, fid: str, body: dict) -> dict:
         rec = self.floor(pid, fid)
         for k in ("name", "level", "building", "segmenter"):
@@ -216,11 +291,14 @@ class Studio:
                 rec[k] = int(body[k]) if k == "level" else body[k]
         return self._put_floor(pid, rec)
 
+    @_floor_op
     def delete_floor(self, pid: str, fid: str) -> None:
-        d = self.project(pid)
-        d["floors"] = [f for f in d["floors"] if f["id"] != fid]
-        self._save(d)
+        with self.lock(pid):
+            d = self.project(pid)
+            d["floors"] = [f for f in d["floors"] if f["id"] != fid]
+            self._save(d)
 
+    @_floor_op
     def prepare(
         self,
         pid: str,
@@ -280,6 +358,7 @@ class Studio:
                 bgr[m] = 255
         return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
+    @_floor_op
     def save_erase(self, pid: str, fid: str, png: bytes) -> None:
         m = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED)
         if m.ndim == 3:  # RGBA from a canvas: painted where alpha > 0
@@ -314,6 +393,7 @@ class Studio:
         )
         return spec, cfg, fd
 
+    @_floor_op
     def run(self, pid: str, fid: str, segmenter: str | None = None, from_masks: bool = False) -> dict:
         rec = self.floor(pid, fid)
         if segmenter:
@@ -333,6 +413,8 @@ class Studio:
                 method="corrected",
             )
         prev = self.floor_json(pid, fid)
+        if prev is not None and rec.get("status") == "edited":  # a Run replaces hand edits: keep a copy
+            write_json_atomic(fd / f"floor.before-run-{datetime.now(UTC):%Y%m%dT%H%M%S}.json", prev)
         t0 = time.perf_counter()
         fr = process_floor(spec, cfg, rec["segmenter"], seg_override=override)
         fdict = floor_to_dict(fr)
@@ -350,7 +432,7 @@ class Studio:
         lab[fr.seg.wall] = M_WALL
         if not from_masks:
             cv2.imwrite(str(fd / "masks.png"), lab)
-        (fd / "auto.json").write_text(json.dumps(fdict, indent=1))
+        write_json_atomic(fd / "auto.json", fdict)
         rec["status"] = "corrected" if from_masks else "auto"
         rec["stats"] = {
             "seconds": round(time.perf_counter() - t0, 2),
@@ -365,8 +447,19 @@ class Studio:
     # ---------------- edits ----------------
     def floor_json(self, pid: str, fid: str) -> dict | None:
         p = self.fdir(pid, fid) / "floor.json"
-        return json.loads(p.read_text()) if p.exists() else None
+        return read_json(p) if p.exists() else None
 
+    @_floor_op
+    def open_floor(self, pid: str, fid: str) -> dict:
+        """Record and map for the editor. A floor that failed validation is re-checked with the current
+        checker (its rules may have been fixed since it was saved), under the floor's lock."""
+        rec = self.floor(pid, fid)
+        fd = self.floor_json(pid, fid)
+        if fd and not fd.get("validation", {}).get("passed", True):
+            return self.save_floor_json(pid, fid, fd)
+        return {"record": rec, "floor": fd}
+
+    @_floor_op
     def save_masks(self, pid: str, fid: str, png: bytes) -> None:
         """Label map from the editor, as an RGB(A) image in ``MASK_RGB`` colours (nearest colour wins)."""
         a = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
@@ -380,8 +473,10 @@ class Studio:
         pal = np.array([MASK_RGB[k] for k in (OUTSIDE, M_WALL, M_FLOOR)] + [(255, 0, 255)] * 253, np.uint8)
         return pal[m]
 
+    @_floor_op
     def save_floor_json(self, pid: str, fid: str, fdict: dict) -> dict:
         """Tidy an edited floor (drop dangling references, recompute edge lengths), validate and save."""
+        edited = bool(fdict.pop("_edited", False))
         fdict = tidy_floor(fdict)
         relink_hand_drawn_doors(fdict)
         ensure_room_places(fdict)
@@ -399,7 +494,7 @@ class Studio:
             "errors": [e.to_dict() for e in errs],
             "warnings": [w.to_dict() for w in warns] + rec.get("auto_warnings", []),
         }
-        (self.fdir(pid, fid) / "floor.json").write_text(json.dumps(fdict, indent=1))
+        write_json_atomic(self.fdir(pid, fid) / "floor.json", fdict, backup=True)
         rec["summary"] = {
             "passed": not errs,
             "rooms": len(fdict["rooms"]),
@@ -416,12 +511,12 @@ class Studio:
             "scale_m_per_px": fdict["transform"]["scale_m_per_px"],
             "scale_source": fdict["transform"]["scale_source"],
         }
-        if rec["status"] in ("auto", "corrected") and fdict.get("_edited"):
+        if rec["status"] in ("auto", "corrected") and edited:
             rec["status"] = "edited"
-        fdict.pop("_edited", None)
         self._put_floor(pid, rec)
         return {"floor": fdict, "record": rec}
 
+    @_floor_op
     def set_scale(self, pid: str, fid: str, pairs: list[dict]) -> dict:
         """Operator two-point measurements in plan pixels. The first pair fits the scale, the others are
         held-out checks. Rescales the current floor.json in place (manual edits are kept)."""
@@ -460,6 +555,7 @@ class Studio:
         self._put_floor(pid, rec)
         return self.save_floor_json(pid, fid, fdict)
 
+    @_floor_op
     def add_room(
         self, pid: str, fid: str, polygon: list[list[float]], label: str | None, category: str | None = None
     ) -> dict:
@@ -470,6 +566,7 @@ class Studio:
             raise KeyError(f"floor {fid} has no map yet; run it first")
         return self.save_floor_json(pid, fid, room_add(fdict, polygon, label, category))
 
+    @_floor_op
     def edit_walkable(self, pid: str, fid: str, polygon: list[list[float]], op: str) -> dict:
         """``op="remove"``: cut a polygon (metres) out of the walkable area (voids, shafts, blocked areas);
         graph nodes inside it and their edges go too. ``op="add"``: add walkable area."""
@@ -478,9 +575,10 @@ class Studio:
             raise ValueError("run the floor first")
         return self.save_floor_json(pid, fid, walkable_edit(fdict, polygon, op))
 
+    @_floor_op
     def revert(self, pid: str, fid: str) -> dict:
         auto = self.fdir(pid, fid) / "auto.json"
-        return self.save_floor_json(pid, fid, json.loads(auto.read_text()))
+        return self.save_floor_json(pid, fid, read_json(auto))
 
     # ---------------- exports ----------------
     def _ready_floors(self, pid: str, include_failed: bool = False) -> list[tuple[dict, dict]]:
@@ -563,26 +661,27 @@ class Studio:
 
         A connection has the venue-config form: ``{from, to, type, length_m?}`` with ends ``FLOOR:node``,
         ``FLOOR:label``, ``FLOOR:x,y`` or ``FLOOR@left|right|top|bottom``."""
-        d = self.project(pid)
-        d["manual_links"] = [
-            {"from": m["from"], "to": m["to"], **({"type": m["type"]} if m.get("type") else {})}
-            for m in manual
-        ]
-        if connections is not None:
-            clean = []
-            for c in connections:
-                if not (isinstance(c.get("from"), str) and isinstance(c.get("to"), str)):
-                    raise ValueError("a connection needs 'from' and 'to' (FLOOR:node or FLOOR@side)")
-                kind = c.get("type") or "walkway"
-                if kind not in LINK_TYPES:
-                    raise ValueError(f"connection type must be one of {', '.join(LINK_TYPES)}")
-                item = {"from": c["from"], "to": c["to"], "type": kind}
-                if c.get("length_m") is not None:
-                    item["length_m"] = float(c["length_m"])
-                clean.append(item)
-            d["connections"] = clean
-        d["updated"] = _now()
-        self._save(d)
+        with self.lock(pid):
+            d = self.project(pid)
+            d["manual_links"] = [
+                {"from": m["from"], "to": m["to"], **({"type": m["type"]} if m.get("type") else {})}
+                for m in manual
+            ]
+            if connections is not None:
+                clean = []
+                for c in connections:
+                    if not (isinstance(c.get("from"), str) and isinstance(c.get("to"), str)):
+                        raise ValueError("a connection needs 'from' and 'to' (FLOOR:node or FLOOR@side)")
+                    kind = c.get("type") or "walkway"
+                    if kind not in LINK_TYPES:
+                        raise ValueError(f"connection type must be one of {', '.join(LINK_TYPES)}")
+                    item = {"from": c["from"], "to": c["to"], "type": kind}
+                    if c.get("length_m") is not None:
+                        item["length_m"] = float(c["length_m"])
+                    clean.append(item)
+                d["connections"] = clean
+            d["updated"] = _now()
+            self._save(d)
         return self.links(pid)
 
     def _venue(self, pid: str, floors: list[tuple[dict, dict]]) -> dict:

@@ -264,3 +264,25 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   covers are replaced, and once its door is added it gets inside nodes and a place (`room_add`,
   `ensure_room_places`: any named room with a door on the graph and no place gets one, flagged for review when the
   name came from OCR). Add walkable over a detected room turns it into corridor.
+
+## 2026-11-30 — Studio: A-F1 floor.json damaged by two saves at once; fixed
+
+- Symptom (laptop): every open of A-F1 failed with `JSONDecodeError: Extra data` in `get_floor`.
+- Cause: opening a floor that had failed validation re-saved it (`get_floor` → `save_floor_json`), while
+  the editor's autosave PUT saved the same floor. FastAPI runs both on threadpool threads; `write_text`
+  writes in place, so the file held one map followed by the tail of the other. The old code also read
+  `project.json` while another thread was writing it (reproduced: `JSONDecodeError: Expecting value`).
+- Repair (laptop): kept the first complete document (162 061 of 164 336 chars): 31 rooms, 35 doors,
+  7 manual doors, 4 manual rooms, scale 0.0541 (measured_room_size). All other JSON files parsed.
+- Fix:
+  - `write_json_atomic` (temp file + `os.replace`, retried on Windows sharing errors) for project.json,
+    floor.json, auto.json; floor.json keeps the previous version as `floor.json.bak`.
+  - `Studio.lock(pid, fid)`: edits of one floor run one at a time (`@_floor_op`); project.json
+    read-modify-writes under the project lock (order: floor, then project).
+  - `open_floor` does the re-check under the floor lock; `get_floor` calls it.
+  - `read_json` repairs an "Extra data" file (keeps the first document, copies the damaged file aside).
+  - Run on a hand-edited floor keeps `floor.before-run-<time>.json` and the editor asks first.
+  - Editor: saves are chained one at a time, tied to the floor they came from; a reply no longer
+    overwrites edits made while it was in flight; switching floor/project, Run, Revert, Scale, Export
+    wait for pending saves (before, a save pending when switching floors could go to the wrong floor).
+- Tests: tests/test_studio_concurrency.py (5). Full suite 162 passed; ruff clean.

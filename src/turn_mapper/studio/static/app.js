@@ -8,7 +8,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
 const S = {
   info: null, project: null, pid: null, fid: null, rec: null, fd: null,
   w: 0, h: 0, view: { x: 0, y: 0, k: 1 }, tab: "run", tool: null, paintCls: 1,
-  sel: null, undo: [], draft: [], pairs: [], layers: {}, saveTimer: null, busy: false,
+  sel: null, undo: [], draft: [], pairs: [], layers: {}, saveTimer: null, saveChain: Promise.resolve(), editSeq: 0, busy: false,
   maskLoaded: false, maskDirty: false, eraseDirty: false,
 };
 
@@ -104,6 +104,7 @@ async function loadProjects(selectId) {
   if (want && list.some((p) => p.id === want)) { sel.value = want; await openProject(want); }
 }
 async function openProject(pid) {
+  await flushSave();
   S.pid = pid; localStorage.setItem("turn.pid", pid);
   S.project = await api(P());
   $("#uploadBtn").disabled = false; $("#exportBtn").disabled = !S.project.floors.length;
@@ -205,6 +206,7 @@ function clearFloor() {
   renderPanels();
 }
 async function openFloor(fid) {
+  await flushSave();
   S.fid = fid; localStorage.setItem("turn.fid." + S.pid, fid);
   const r = await api(F());
   S.rec = r.record; S.fd = r.floor; S.sel = null; S.undo = []; S.draft = []; S.pairs = [];
@@ -536,19 +538,31 @@ function toImg(ev) { const r = $("#viewport").getBoundingClientRect(); return [(
 function pushUndo() { if (S.fd) { S.undo.push(JSON.stringify(S.fd)); if (S.undo.length > 60) S.undo.shift(); } }
 function touch(x) { if (x.provenance && x.provenance.source === "auto") x.provenance.source = "corrected"; }
 function commit() {
-  S.fd._edited = true; render(); renderProps();
+  S.fd._edited = true; S.editSeq++; render(); renderProps();
   clearTimeout(S.saveTimer);
   S.saveTimer = setTimeout(saveFloor, 500);
 }
-async function saveFloor() {
-  if (!S.fd) return;
+// Saves run one after another. Each one is tied to the floor it was made on, and its reply replaces the
+// map on screen only if nothing was edited while it was on its way (the next save carries those edits).
+function saveFloor() {
+  clearTimeout(S.saveTimer); S.saveTimer = null;
+  S.saveChain = S.saveChain.then(saveFloorNow, saveFloorNow);
+  return S.saveChain;
+}
+// Wait until every edit made so far is saved (before switching floor, running, exporting, ...).
+function flushSave() { return S.saveTimer ? saveFloor() : S.saveChain; }
+async function saveFloorNow() {
+  if (!S.fd || !S.fid) return;
+  const fid = S.fid, url = `${F()}/floor`, seq = S.editSeq;
   try {
     status("Saving and validating…", true);
-    const r = await api(`${F()}/floor`, { method: "PUT", json: S.fd });
-    S.fd = r.floor; S.rec = r.record;
-    if (S.sel && !selected()) S.sel = null;
+    const r = await api(url, { method: "PUT", json: S.fd });  // the body is serialised right here
+    if (S.fid !== fid) return;  // another floor is open now; this one is saved
+    S.rec = r.record;
+    if (S.editSeq === seq) { S.fd = r.floor; if (S.sel && !selected()) S.sel = null; }
     renderPanels(); render(); S.project = await api(P()); renderFloors();
-    status(S.fd.validation.passed ? "Saved. Floor is valid." : `Saved. ${S.fd.validation.errors.length} error(s) block export (see Check).`);
+    const v = r.floor.validation;
+    status(v.passed ? "Saved. Floor is valid." : `Saved. ${v.errors.length} error(s) block export (see Check).`);
   } catch (e) { status("Save failed: " + e.message); }
 }
 function nearestNode(m, maxM = Infinity, skipRoom = false) {
@@ -581,7 +595,7 @@ function deleteSelected() {
   S.sel = null; commit();
 }
 async function walkableOp(polyM, op) {
-  if (S.saveTimer) { clearTimeout(S.saveTimer); await saveFloor(); }
+  await flushSave();
   pushUndo();
   const r = await task(op === "remove" ? "Marking area not walkable" : "Adding walkable area", () => api(`${F()}/walkable`, { method: "POST", json: { polygon: polyM, op } }));
   if (r) { S.fd = r.floor; S.rec = r.record; S.sel = null; renderPanels(); render(); }
@@ -595,7 +609,7 @@ function finishDraft() {
 async function roomOp(polyM) {
   const label = prompt("Room name or number (e.g. A-114A). Leave empty if it has none:", "");
   if (label === null) return;
-  if (S.saveTimer) { clearTimeout(S.saveTimer); await saveFloor(); }
+  await flushSave();
   pushUndo();
   const r = await task("Adding room", () => api(`${F()}/room`, { method: "POST", json: { polygon: polyM, label: label.trim() || null } }));
   if (r) {
@@ -771,6 +785,9 @@ $("#fileInput").onchange = async (e) => {
   S.project = await api(P()); renderFiles(); openAddFloor(file.name);
 };
 $("#runBtn").onclick = async () => {
+  await flushSave();
+  if (S.rec && S.rec.status === "edited" &&
+      !confirm("Run replaces the map of this floor, including your hand edits (a copy is kept in the floor's folder). Continue?")) return;
   await saveErase();
   const r = await task("Running automatic mapping", () => api(`${F()}/run`, { method: "POST", json: { segmenter: $("#segSel").value } }));
   if (!r) return;
@@ -779,6 +796,7 @@ $("#runBtn").onclick = async () => {
   S.project = await api(P()); renderFloors(); renderPanels(); render();
 };
 $("#rerunMasks").onclick = async () => {
+  await flushSave();
   await saveErase();
   if (S.maskDirty) await api(`${F()}/masks`, { method: "PUT", json: { png: $("#maskCanvas").toDataURL("image/png") } });
   const r = await task("Re-running from edited masks", () => api(`${F()}/run`, { method: "POST", json: { from_masks: true } }));
@@ -788,6 +806,7 @@ $("#rerunMasks").onclick = async () => {
 };
 $("#revertBtn").onclick = async () => {
   if (!confirm("Discard all manual edits on the map and go back to the last automatic result?")) return;
+  await flushSave();
   const r = await task("Reverting", () => api(`${F()}/revert`, { method: "POST" }));
   if (r) { S.fd = r.floor; S.rec = r.record; S.undo = []; S.sel = null; renderPanels(); render(); }
 };
@@ -797,11 +816,12 @@ $$("[data-rot]").forEach((b) => (b.onclick = () => {
   prepareFloor({ rotate: ((S.rec.rotate || 0) + Number(b.dataset.rot)) % 360, crop: null });
 }));
 async function prepareFloor(body) {
+  await flushSave();
   const rec = await task("Reloading the plan", () => api(`${F()}/prepare`, { method: "POST", json: { crop: S.rec.crop, ...body } }));
   if (rec) await openFloor(S.fid);
 }
 $("#applyScale").onclick = async () => {
-  if (S.saveTimer) { clearTimeout(S.saveTimer); await saveFloor(); }
+  await flushSave();
   const r = await task("Applying scale", () => api(`${F()}/scale`, { method: "POST", json: { pairs: S.pairs } }));
   if (r && r.floor) { S.fd = r.floor; S.rec = r.record; S.pairs = []; renderPanels(); render(); }
 };
@@ -813,7 +833,7 @@ $("#zoomFit").onclick = fit;
 $("#exportBtn").onclick = (e) => { e.stopPropagation(); $("#exportMenu").hidden = !$("#exportMenu").hidden; };
 document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) $("#exportMenu").hidden = true; });
 $$("#exportMenu a").forEach((a) => (a.onclick = async () => {
-  if (S.saveTimer) { clearTimeout(S.saveTimer); await saveFloor(); }
+  await flushSave();
   const inc = $("#includeFailed").checked ? "?include_failed=true" : "";
   const r = await task("Exporting " + a.dataset.fmt, () => api(`${P()}/export/${a.dataset.fmt}${inc}`));
   if (!r) return;
