@@ -209,3 +209,36 @@ def test_hand_drawn_door_behind_a_thick_wall_gets_an_entry_link(converted):
     assert e["type"] == "door" and far["id"] not in (e["from"], e["to"])
     errs, _ = validate_floor(fd)
     assert not [x for x in errs if x.ref == "me1"]
+
+
+def test_studio_add_room_gets_nodes_and_a_place(converted):
+    """Add room (Studio): a hand-drawn room replaces the detected one, and with its door on the graph it gets
+    inside nodes and a place named as typed."""
+    from turn_mapper.studio.project import ensure_room_places, relink_hand_drawn_doors, room_add, tidy_floor
+
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    rid = next(n["room_id"] for n in fd["graph"]["nodes"] if n["kind"] == "room")
+    room = next(r for r in fd["rooms"] if r["id"] == rid)
+    fd["pois"] = [p for p in fd["pois"] if p.get("room_id") != rid]
+    fd = room_add(fd, room["polygon"], "Lab 9")
+    assert not any(r["id"] == rid for r in fd["rooms"])  # replaced
+    new = next(r for r in fd["rooms"] if r["name"] == "Lab 9")
+    fd = tidy_floor(fd)
+    relink_hand_drawn_doors(fd)
+    assert ensure_room_places(fd) >= 1
+    add_room_graphs(fd)
+    place = next(p for p in fd["pois"] if p["name"] == "Lab 9")
+    assert place["room_id"] == new["id"] and not place["needs_review"]
+    assert any(n.get("room_id") == new["id"] for n in fd["graph"]["nodes"])
+    errs, _ = validate_floor(fd)
+    assert not errs
+
+
+def test_studio_walkable_over_a_room_turns_it_into_corridor(converted):
+    from turn_mapper.studio.project import walkable_edit
+
+    _, _, _, fd = _floor(converted)
+    room = fd["rooms"][0]
+    out = walkable_edit(fd, room["polygon"], "add")
+    assert not any(r["id"] == room["id"] for r in out["rooms"])

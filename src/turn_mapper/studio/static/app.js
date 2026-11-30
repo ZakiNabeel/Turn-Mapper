@@ -404,7 +404,7 @@ function selected() {
 }
 function renderProps() {
   const box = $("#props"); const x = selected();
-  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable.</p>'; return; }
+  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable, R room.</p>'; return; }
   const k = S.sel.kind;
   let html = `<div class="label">${k} <code>${esc(x.id)}</code> <span class="badge">${esc(x.provenance ? x.provenance.source : "")}</span></div>`;
   if (k === "room") {
@@ -506,7 +506,7 @@ function render() {
     }
   }
   // drafts (polygons, door, crop, measurements)
-  if (S.draft.length && ["void", "walk", "door", "crop"].includes(S.tool)) {
+  if (S.draft.length && ["void", "walk", "room", "door", "crop"].includes(S.tool)) {
     if (S.tool === "crop" && S.draft.length === 2) {
       const [a, b] = S.draft; el("rect", { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]), class: "crop" }, svg);
     } else el("polyline", { points: S.draft.map((p) => p.join(",")).join(" "), class: "draft" }, svg);
@@ -589,7 +589,19 @@ async function walkableOp(polyM, op) {
 function finishDraft() {
   const s = sc();
   if ((S.tool === "void" || S.tool === "walk") && S.draft.length >= 3) walkableOp(S.draft.map((p) => [p[0] * s, p[1] * s]), S.tool === "void" ? "remove" : "add");
+  if (S.tool === "room" && S.draft.length >= 3) roomOp(S.draft.map((p) => [p[0] * s, p[1] * s]));
   S.draft = []; render();
+}
+async function roomOp(polyM) {
+  const label = prompt("Room name or number (e.g. A-114A). Leave empty if it has none:", "");
+  if (label === null) return;
+  if (S.saveTimer) { clearTimeout(S.saveTimer); await saveFloor(); }
+  pushUndo();
+  const r = await task("Adding room", () => api(`${F()}/room`, { method: "POST", json: { polygon: polyM, label: label.trim() || null } }));
+  if (r) {
+    S.fd = r.floor; S.rec = r.record; S.sel = null; renderPanels(); render();
+    status("Room added. Now add its door on the corridor side (D): its inside nodes and its place appear when it saves.");
+  }
 }
 
 // ---------------------------------------------------------------- painting
@@ -667,7 +679,7 @@ vp.addEventListener("mousedown", (e) => {
       const pp = { id: uid("p", S.fd.pois), name, label: null, node_id: hit.id, room_id: null, category: null, needs_review: false, provenance: { source: "manual" } };
       S.fd.pois.push(pp); S.sel = { kind: "poi", id: pp.id }; commit(); break;
     }
-    case "void": case "walk":
+    case "void": case "walk": case "room":
       if (S.draft.length >= 3 && dist(p, S.draft[0]) < 10 / S.view.k) { finishDraft(); break; }
       S.draft.push(p); render(); status("Click points; click the first point (or press Enter) to finish, Esc to cancel."); break;
     case "crop": S.draft = [p, p]; drag = { crop: true }; break;
@@ -711,7 +723,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Delete" || e.key === "Backspace") { deleteSelected(); return; }
   if (e.key === "Escape") { S.draft = []; render(); return; }
   if (e.key === "Enter") { finishDraft(); return; }
-  const map = { s: "select", n: "node", e: "edge", d: "door", p: "poi", v: "void", w: "walk" };
+  const map = { s: "select", n: "node", e: "edge", d: "door", p: "poi", v: "void", w: "walk", r: "room" };
   if (S.tab === "map" && map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
 });
 function undo() { const last = S.undo.pop(); if (!last) { status("Nothing to undo."); return; } S.fd = JSON.parse(last); S.sel = null; commit(); }
@@ -725,7 +737,8 @@ function setTool(tool, btn) {
   const hints = { crop: "Drag a rectangle around the floor to keep.", erase: "Paint over legends, title blocks or marks to remove them from the input.",
     paint: "Paint the masks; then press Re-run from edited masks.", node: "Click to add a node; it connects to the selected node (chains).",
     edge: "Click a node, then another node.", door: "Click the two ends of the door opening.", poi: "Click a graph node to name a place there.",
-    void: "Draw a polygon around an area that cannot be walked (void, shaft, blocked).", walk: "Draw a polygon of walkable area to add.",
+    void: "Draw a polygon around an area that cannot be walked (void, shaft, blocked).", walk: "Draw a polygon of walkable area to add (rooms it covers become corridor).",
+    room: "Click the room's corners; click the first point (or press Enter) to finish, then type its name.",
     measure: "Click two points with a known real distance.", select: "Click to select; drag nodes to move; Delete removes." };
   $("#hint").hidden = !S.tool; $("#hint").textContent = hints[S.tool] || "";
   if (S.tool === "paint" && !S.maskLoaded) loadMasks();

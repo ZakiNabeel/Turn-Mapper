@@ -384,6 +384,7 @@ class Studio:
         """Tidy an edited floor (drop dangling references, recompute edge lengths), validate and save."""
         fdict = tidy_floor(fdict)
         relink_hand_drawn_doors(fdict)
+        ensure_room_places(fdict)
         # room nodes are derived from the rooms and doors: rebuilt on every save (ADR-021)
         room_stats = add_room_graphs(fdict)
         errs, warns = validate_floor(fdict)
@@ -458,6 +459,16 @@ class Studio:
         rec["auto_warnings"] = [w for w in rec.get("auto_warnings", []) if not w["code"].startswith("SCALE_")]
         self._put_floor(pid, rec)
         return self.save_floor_json(pid, fid, fdict)
+
+    def add_room(
+        self, pid: str, fid: str, polygon: list[list[float]], label: str | None, category: str | None = None
+    ) -> dict:
+        """A room drawn by hand (metres): its area leaves the corridor, rooms it mostly covers are replaced,
+        and it gets its inside nodes and a place once a door joins it to the corridor."""
+        fdict = self.floor_json(pid, fid)
+        if fdict is None:
+            raise KeyError(f"floor {fid} has no map yet; run it first")
+        return self.save_floor_json(pid, fid, room_add(fdict, polygon, label, category))
 
     def edit_walkable(self, pid: str, fid: str, polygon: list[list[float]], op: str) -> dict:
         """``op="remove"``: cut a polygon (metres) out of the walkable area (voids, shafts, blocked areas);
@@ -882,6 +893,95 @@ def tidy_floor(fd: dict) -> dict:
     return fd
 
 
+def room_add(fd: dict, polygon: list[list[float]], label: str | None, category: str | None = None) -> dict:
+    from shapely.geometry import Polygon
+
+    if len(polygon) < 3:
+        raise ValueError("draw at least 3 corners")
+    poly = Polygon(polygon).buffer(0)
+    if poly.is_empty or poly.area < 0.5:
+        raise ValueError("the room is too small (under 0.5 m²)")
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda p: p.area)
+    fd = walkable_edit(fd, [list(c) for c in poly.exterior.coords], "remove")  # a room is not corridor
+    keep = []
+    for r in fd["rooms"]:  # rooms mostly inside the new one are replaced by it
+        rp = Polygon(r["polygon"]).buffer(0) if len(r.get("polygon") or []) >= 3 else None
+        if rp is not None and rp.area > 0 and rp.intersection(poly).area / rp.area > 0.5:
+            continue
+        keep.append(r)
+    ids = {r["id"] for r in keep}
+    i = 1
+    while f"mr{i}" in ids:
+        i += 1
+    keep.append(
+        {
+            "id": f"mr{i}",
+            "polygon": [[round(x, 3), round(y, 3)] for x, y in poly.exterior.coords],
+            "label": label or None,
+            "name": label or None,
+            "category": category,
+            "provenance": {"source": "manual", "confidence": 1.0},
+        }
+    )
+    fd["rooms"] = keep
+    fd["_edited"] = True
+    return fd
+
+
+def ensure_room_places(fd: dict) -> int:
+    """A named room whose door is on the graph but which has no place yet gets one at that door (rooms named
+    in Studio, or rooms whose door was missing until a person added it). Returns how many were added."""
+    from shapely.geometry import Point, Polygon
+
+    door_node = {
+        n["door_id"]: n for n in fd["graph"]["nodes"] if n.get("kind") == "door" and n.get("door_id")
+    }
+    has = {p.get("room_id") for p in fd["pois"]}
+    added = 0
+    for r in fd["rooms"]:
+        name = r.get("name") or r.get("label")
+        if (
+            r["id"] in has
+            or not name
+            or name.lower().startswith("unlabelled")
+            or len(r.get("polygon") or []) < 3
+        ):
+            continue
+        if (r.get("category") or "") in ("stairs_or_lift", "stairs", "lift"):
+            continue
+        rp = Polygon(r["polygon"]).buffer(0)
+        node = None
+        for d in fd["doors"]:
+            n = door_node.get(d["id"])
+            mid = Point((d["a"][0] + d["b"][0]) / 2, (d["a"][1] + d["b"][1]) / 2)
+            if n is not None and (d.get("room_id") == r["id"] or rp.distance(mid) < 0.5):
+                node = n
+                break
+        if node is None:
+            continue
+        manual = (r.get("provenance") or {}).get("source") in ("manual", "corrected")
+        ids = {p["id"] for p in fd["pois"]}
+        i = 1
+        while f"mp{i}" in ids:
+            i += 1
+        fd["pois"].append(
+            {
+                "id": f"mp{i}",
+                "name": name,
+                "label": r.get("label"),
+                "node_id": node["id"],
+                "room_id": r["id"],
+                "category": r.get("category"),
+                # a name typed by a person is trusted; an OCR label is flagged for a look
+                "needs_review": not manual,
+                "provenance": {"source": "manual" if manual else "auto"},
+            }
+        )
+        added += 1
+    return added
+
+
 def walkable_edit(fd: dict, polygon: list[list[float]], op: str) -> dict:
     from shapely.geometry import MultiPolygon, Point, Polygon, mapping
 
@@ -902,6 +1002,14 @@ def walkable_edit(fd: dict, polygon: list[list[float]], op: str) -> dict:
         [[[round(x, 3), round(y, 3)] for x, y in ring] for ring in p] for p in coords
     ]
     fd["walkable"]["provenance"] = {"source": "corrected", "confidence": 1.0}
+    if op == "add":  # a room drawn over by corridor is corridor now
+        keep = []
+        for r in fd["rooms"]:
+            rp = Polygon(r["polygon"]).buffer(0) if len(r.get("polygon") or []) >= 3 else None
+            if rp is not None and rp.area > 0 and rp.intersection(poly).area / rp.area > 0.8:
+                continue
+            keep.append(r)
+        fd["rooms"] = keep
     if op == "remove":
         gone = {n["id"] for n in fd["graph"]["nodes"] if poly.contains(Point(n["x"], n["y"]))}
         fd["graph"]["nodes"] = [n for n in fd["graph"]["nodes"] if n["id"] not in gone]

@@ -160,6 +160,10 @@ def create_app(root: str | Path) -> FastAPI:
     def walkable(pid: str, fid: str, body: dict = Body(...)):
         return guard(st.edit_walkable, pid, fid, body.get("polygon", []), body.get("op", "remove"))
 
+    @app.post("/api/projects/{pid}/floors/{fid}/room")
+    def add_room(pid: str, fid: str, body: dict = Body(...)):
+        return guard(st.add_room, pid, fid, body.get("polygon", []), body.get("label"), body.get("category"))
+
     @app.post("/api/projects/{pid}/floors/{fid}/revert")
     def revert(pid: str, fid: str):
         return guard(st.revert, pid, fid)

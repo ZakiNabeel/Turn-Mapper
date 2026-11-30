@@ -260,3 +260,7 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   the user's two-point scale. S4 weights found intact in the user's Downloads (`turn_seg_s4.zip` is the .pt,
   sha256 3f38249e…) and copied to `weights/turn_seg.pt` on the laptop for Studio's learned/hybrid options.
 
+- Studio: **Add room** tool (R): draw the corners, type the name; the area leaves the corridor, rooms it mostly
+  covers are replaced, and once its door is added it gets inside nodes and a place (`room_add`,
+  `ensure_room_places`: any named room with a door on the graph and no place gets one, flagged for review when the
+  name came from OCR). Add walkable over a detected room turns it into corridor.
