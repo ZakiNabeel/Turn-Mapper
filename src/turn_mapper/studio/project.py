@@ -38,6 +38,7 @@ from ..ingest import dwg_to_dxf, inspect_file, load_floor
 from ..ir import FloorSpec, Segmentation
 from ..learned.classes import BG, DOOR, ROOM, STAIRS, WALKABLE, WALL
 from ..link import LINK_TYPES, link_venue
+from ..room_graph import add_room_graphs
 from ..route import VenueGraph, venue_checks
 from ..segment import estimate_levels
 from ..validate import route_lengths, validate_floor
@@ -378,6 +379,8 @@ class Studio:
     def save_floor_json(self, pid: str, fid: str, fdict: dict) -> dict:
         """Tidy an edited floor (drop dangling references, recompute edge lengths), validate and save."""
         fdict = tidy_floor(fdict)
+        # room nodes are derived from the rooms and doors: rebuilt on every save (ADR-021)
+        room_stats = add_room_graphs(fdict)
         errs, warns = validate_floor(fdict)
         rec = self.floor(pid, fid)
         routes = route_lengths(fdict, pairs=30)
@@ -399,6 +402,9 @@ class Studio:
             "edges": len(fdict["graph"]["edges"]),
             "pois": len(fdict["pois"]),
             "components": nx.number_connected_components(g) if len(g) else 0,
+            "room_nodes": room_stats["nodes"],
+            "rooms_with_nodes": room_stats["rooms"],
+            "rooms_without_door_node": room_stats["rooms_without_door_node"],
             "routes_ok": ok_routes,
             "routes_tried": len(routes),
             "scale_m_per_px": fdict["transform"]["scale_m_per_px"],

@@ -34,6 +34,7 @@ src/turn_mapper/
   scale.py       # two-point evidence, or door-width prior (flagged estimate)
   transitions.py # stairs (texture) + lifts (OCR) -> transition anchors
   graph.py       # skeleton -> polylines -> pruned/merged graph -> wall-safe door links + bridging
+  room_graph.py  # nodes inside rooms (contract 0.1.4, ADR-021): rebuilt from rooms + doors
   pois.py        # per-room OCR labels -> POIs on door nodes
   validate.py    # schema + geometry validators on metric JSON; A* route sampling
   export.py      # floor.json (metres) + .turnmap writer/reader

@@ -26,7 +26,8 @@ from .ir import FloorResult, FloorSpec, Issue, Segmentation
 from .link import MAX_DIST_M, link_venue
 from .pois import label_rooms, make_pois
 from .preprocess import preprocess
-from .report import overlay, route_overlay, write_html
+from .report import draw_room_graph, overlay, route_overlay, write_html
+from .room_graph import add_room_graphs
 from .route import VenueGraph, venue_checks
 from .scale import ROOM_METHODS, estimate_scale, point_evidence, room_evidence_scale, scale_from_evidence
 from .segment import SEGMENTERS
@@ -315,6 +316,7 @@ def convert(
         t0 = time.perf_counter() - seconds[spec.id]
         fr = done[spec.id]
         fd = floor_to_dict(fr)
+        room_stats = add_room_graphs(fd) if cfg.params.room_graph else {}
         errs, warns = validate_floor(fd, cfg.params.inside_tolerance_m)
         all_warn = [w.to_dict() for w in fr.warnings] + [w.to_dict() for w in warns]
         passed = not errs
@@ -325,7 +327,7 @@ def convert(
             "warnings": all_warn,
         }
         routes = route_lengths(fd)
-        ov = overlay(fr)
+        ov = draw_room_graph(overlay(fr), fd)
         ro = route_overlay(fr, routes)
         cv2.imwrite(str(out / "qa" / f"{spec.id}_overlay.png"), ov)
         cv2.imwrite(str(out / "qa" / f"{spec.id}_routes.png"), ro)
@@ -347,6 +349,7 @@ def convert(
                 "n_pois": len(fd["pois"]),
                 "n_review": sum(p["needs_review"] for p in fd["pois"]),
                 "n_components": nx.number_connected_components(g) if len(g) else 0,
+                "room_graph": room_stats,
                 "errors": fd["validation"]["errors"],
                 "warnings": all_warn,
                 "routes": routes,
@@ -386,6 +389,11 @@ def convert(
             correct_scales=bool(mf.get("correct_scales", True)),
         )
         links, link_warns = lv["transitions"], lv["warnings"]
+        if cfg.params.room_graph:  # a rescaled floor's rooms changed size: rebuild their nodes (ADR-021)
+            for r in lv["rescaled"]:
+                fid = r["floor_id"] if isinstance(r, dict) else r
+                if fid in pkg_floors:
+                    add_room_graphs(pkg_floors[fid][0])
         vd = venue_dict(cfg.id, cfg.name, cfg.buildings, venue_floors, run_id, commit, method, links)
         venue_report = venue_checks(
             VenueGraph(vd, {k: v[0] for k, v in pkg_floors.items()}, costs=mf.get("costs")), samples=200

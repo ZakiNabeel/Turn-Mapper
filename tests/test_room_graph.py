@@ -1,0 +1,136 @@
+"""Navigation nodes inside rooms (contract 0.1.4, ADR-021)."""
+
+import json
+
+import networkx as nx
+from shapely.geometry import LineString, Point, Polygon
+
+from turn_mapper.api import load_package
+from turn_mapper.positioning_export import to_venue_package
+from turn_mapper.room_graph import add_room_graphs
+from turn_mapper.route import VenueGraph
+from turn_mapper.validate import validate_floor
+
+
+def _floor(converted, v="basic"):
+    res, _ = converted[v]
+    pkg = load_package(str(res.package))
+    fid = next(iter(pkg["floors"]))
+    return res, pkg, fid, pkg["floors"][fid]
+
+
+def test_rooms_get_nodes_sized_by_area_and_stay_inside(converted):
+    _, _, _, fd = _floor(converted)
+    room = {r["id"]: Polygon(r["polygon"]).buffer(0) for r in fd["rooms"]}
+    nodes = {n["id"]: n for n in fd["graph"]["nodes"]}
+    rn = [n for n in nodes.values() if n["kind"] == "room"]
+    assert rn, "synthetic rooms with doors must get room nodes"
+    by_room: dict[str, list] = {}
+    for n in rn:
+        assert room[n["room_id"]].contains(Point(n["x"], n["y"]))
+        by_room.setdefault(n["room_id"], []).append(n)
+    for rid, ns in by_room.items():
+        assert len(ns) == max(1, min(8, round(room[rid].area / 10)))
+    # every room edge stays in its room (door links may use their own door opening)
+    for e in fd["graph"]["edges"]:
+        if e["type"] != "room":
+            continue
+        a, b = nodes[e["from"]], nodes[e["to"]]
+        rid = a.get("room_id") or b.get("room_id")
+        seg = LineString([(a["x"], a["y"]), (b["x"], b["y"])])
+        if a["kind"] == b["kind"] == "room":
+            assert room[rid].buffer(0.01).contains(seg)
+        else:
+            assert {a["kind"], b["kind"]} == {"room", "door"}
+    errs, _ = validate_floor(fd)
+    assert not errs
+    # each room's graph is connected and reaches a door
+    g = nx.Graph((e["from"], e["to"]) for e in fd["graph"]["edges"])
+    for ns in by_room.values():
+        assert all(nx.has_path(g, ns[0]["id"], n["id"]) for n in ns)
+        assert any(nodes[x]["kind"] == "door" for n in ns for x in nx.node_connected_component(g, n["id"]))
+
+
+def test_rebuild_is_idempotent_and_keeps_manual_room_nodes(converted):
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    before = sorted((n["id"], n["x"], n["y"]) for n in fd["graph"]["nodes"])
+    add_room_graphs(fd)
+    assert sorted((n["id"], n["x"], n["y"]) for n in fd["graph"]["nodes"]) == before
+    rid = next(n["room_id"] for n in fd["graph"]["nodes"] if n["kind"] == "room")
+    for n in fd["graph"]["nodes"]:
+        if n.get("room_id") == rid:
+            n["provenance"] = {"source": "manual"}
+    kept = {n["id"] for n in fd["graph"]["nodes"] if n.get("room_id") == rid}
+    add_room_graphs(fd)
+    assert {n["id"] for n in fd["graph"]["nodes"] if n.get("room_id") == rid} == kept
+
+
+def test_routes_never_cut_through_rooms(converted):
+    res, pkg, fid, fd = _floor(converted)
+    vg = VenueGraph.from_package(str(res.package))
+    room_nodes = {n["id"] for n in fd["graph"]["nodes"] if n["kind"] == "room"}
+    places = vg.places()
+    for a in places[:6]:
+        for b in places[-6:]:
+            if a.node_id == b.node_id:
+                continue
+            r = vg.route(a, b)
+            assert r is not None
+            assert not room_nodes & {x for leg in r.legs for x in leg.nodes}
+    # a route to a point inside a room uses that room's nodes only
+    inside = next(n for n in fd["graph"]["nodes"] if n["kind"] == "room")
+    r = vg.route(places[0], f"{fid}:{inside['id']}")
+    assert r is not None
+    used = {x for leg in r.legs for x in leg.nodes} & room_nodes
+    rooms_used = {next(n["room_id"] for n in fd["graph"]["nodes"] if n["id"] == x) for x in used}
+    assert rooms_used == {inside["room_id"]}
+
+
+def test_validator_rejects_bad_room_edges(converted):
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    nodes = fd["graph"]["nodes"]
+    rooms = {}
+    for n in nodes:
+        if n["kind"] == "room":
+            rooms.setdefault(n["room_id"], n)
+    (ra, a), (rb, b) = list(rooms.items())[:2]
+    corridor = next(n for n in nodes if n["kind"] in ("corridor", "junction"))
+
+    def add(x, y):
+        d = ((x["x"] - y["x"]) ** 2 + (x["y"] - y["y"]) ** 2) ** 0.5
+        fd["graph"]["edges"].append(
+            {"id": f"bad{x['id']}", "from": x["id"], "to": y["id"], "length_m": d}
+            | {"type": "room", "bidirectional": True}
+        )
+
+    add(a, b)  # two different rooms
+    add(a, corridor)  # a room edge must leave the room through a door node
+    errs, _ = validate_floor(fd)
+    codes = {e.code for e in errs}
+    assert "ROOM_EDGE_BAD_ENDS" in codes
+
+
+def test_positioning_export_keeps_one_door_link_per_room(converted):
+    from turn_mapper.positioning_export import _id
+
+    res, _ = converted["lshape"]
+    venue = json.loads(res.package.read_text())
+    pkg, _ = to_venue_package(venue)
+    fds = load_package(str(res.package))["floors"]
+    fid = next(iter(fds))
+    fd = fds[fid]
+    kind = {n["id"]: n["kind"] for n in fd["graph"]["nodes"]}
+    room = {n["id"]: n.get("room_id") for n in fd["graph"]["nodes"]}
+    exported_nodes = {n["id"] for n in pkg["nodes"]}
+    room_ids = [_id(fid, n) for n, k in kind.items() if k == "room"]
+    assert any(i in exported_nodes for i in room_ids), "room nodes are exported"
+    exported = {e["id"] for e in pkg["edges"]}
+    links: dict[str, int] = {}
+    for e in fd["graph"]["edges"]:
+        if e["type"] == "room" and {kind[e["from"]], kind[e["to"]]} == {"room", "door"}:
+            rid = room[e["from"]] or room[e["to"]]
+            links.setdefault(rid, 0)
+            links[rid] += _id(fid, e["id"]) in exported
+    assert links and all(v == 1 for v in links.values())

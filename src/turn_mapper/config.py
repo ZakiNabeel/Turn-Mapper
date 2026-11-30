@@ -47,6 +47,7 @@ class PipelineParams:
     simplify_tol_m: float = 0.25
     max_edge_m: float = 8.0
     door_link_max_m: float = 6.0
+    room_graph: bool = True  # navigation nodes inside rooms (contract 0.1.4, ADR-021)
     # validate
     inside_tolerance_m: float = 0.05
     # learned segmenter v2 (docs/ML_IMPROVEMENT_PLAN.md phase B). Defaults reproduce v1 (argmax, one scale).

@@ -236,3 +236,11 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
 - scripts/studio_from_venue.py: whole venue into one Studio project (copied to the laptop as FAST-campus).
 - Report doc: proposal-defence comments (14 Sep email) added verbatim to Form 10 rows PA-02 / PA-02b and §3.1.
 - Still open: bridge end points and C-GF lift stop (Studio); mid-evaluation feedback text; C-block check distances.
+- Room graphs (ADR-021, contract 0.1.4): `room_graph.py` adds 1 node per 10 m² (1–8) inside every room with a door
+  on the graph, MST + short Delaunay edges inside the room, door links through the door opening; rebuilt by the
+  pipeline (and again for floors rescaled by linking) and on every Studio save. Routing uses room edges only in
+  the start/end room; positioning export keeps one door link per room. Schema: node kind `room` (+`room_id`), edge
+  type `room`; validator rules; fixtures regenerated; tests/test_room_graph.py. 151 tests pass.
+  FAST `runs/mf9`: 14/14 valid, 182/182 pairs, 200/200 routes (86 step-free); 192 of 344 rooms have room nodes
+  (1150 nodes, 2039 edges); the rest have no door on the graph yet (fixed by annotation in Studio).
+

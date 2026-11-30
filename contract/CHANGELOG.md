@@ -1,5 +1,22 @@
 # Contract changelog — .turnmap
 
+## 0.1.4 (2026-11-30, backward compatible)
+- Navigation nodes inside rooms (ADR-021). `graph.nodes[].kind` gains `room`; such nodes carry `room_id` (the
+  room they are inside). `graph.edges[].type` gains `room`: an edge between two nodes of one room, or between a
+  room node and a door node of that room. Room nodes are generated from the rooms and doors (about one per
+  10 m², 1 to 8 per room) and are `provenance.source: auto` unless a person placed them.
+- Validator: a room edge must join nodes of one room (or a room node to a door node of that room), stay inside
+  that room (a door link may also use its door opening and the walkable area) and cross no wall outside the door
+  opening (codes `ROOM_EDGE_BAD_ENDS`, `EDGE_OUTSIDE_ROOM`, `EDGE_CROSSES_WALL`).
+- Writer emits `schema_version: "0.1.4"`. Fixtures regenerated; they now contain room nodes.
+- What the app must do: an importer that rejects unknown enum values must accept `kind: "room"` and
+  `type: "room"`. **Routing must use room edges only inside the room where the route starts or ends**; otherwise a
+  route can cut through a classroom that has two doors. If the app cannot apply that rule yet, drop room edges
+  between a door node and a room node except one per room, or ignore room nodes and edges entirely (the corridor
+  graph is unchanged). For positioning, room nodes give map-matching targets inside rooms.
+- Positioning export (`turn-mapper export-positioning`): room nodes are included; only one door link per room is
+  kept, because that app's edges have no type.
+
 ## 0.1.3 (2026-11-10, backward compatible)
 - `venue.transitions[]` is now typed: required `id`, `type` (`stairs|lift|escalator|ramp|walkway`), `from`/`to`
   (`{floor_id, node_id}`), `length_m`; optional `length_estimated`, `accessible`, `provenance`, `match_distance_m`,

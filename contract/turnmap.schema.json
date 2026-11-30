@@ -466,7 +466,8 @@
                       "corridor",
                       "junction",
                       "door",
-                      "transition"
+                      "transition",
+                      "room"
                     ]
                   },
                   "door_id": {
@@ -484,6 +485,13 @@
                       "lift",
                       "escalator"
                     ]
+                  },
+                  "room_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "0.1.4: set on kind=room nodes (the room they are inside)"
                   }
                 }
               }
@@ -520,7 +528,8 @@
                       "door",
                       "stairs",
                       "lift",
-                      "escalator"
+                      "escalator",
+                      "room"
                     ]
                   },
                   "bidirectional": {

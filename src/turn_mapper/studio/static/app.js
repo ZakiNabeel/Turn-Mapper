@@ -131,7 +131,7 @@ function renderFloors() {
     const badge = !s ? '<span class="badge">not run</span>'
       : s.passed ? '<span class="badge ok">valid</span>' : '<span class="badge err">errors</span>';
     const ed = f.status === "edited" || f.status === "corrected" ? `<span class="badge edit">${f.status}</span>` : "";
-    const sub = s ? `${s.rooms} rooms · ${s.doors} doors · ${s.pois} places · ${s.components} graph part${s.components === 1 ? "" : "s"}` : esc(f.source);
+    const sub = s ? `${s.rooms} rooms · ${s.doors} doors · ${s.pois} places · ${s.components} graph part${s.components === 1 ? "" : "s"}${s.rooms_without_door_node ? ` · ${s.rooms_without_door_node} room${s.rooms_without_door_node === 1 ? "" : "s"} need a door` : ""}` : esc(f.source);
     const li = h("li", { className: f.id === S.fid ? "on" : "" },
       `<button class="act ghost" title="Remove floor">✕</button><b>${esc(f.id)}</b> ${badge}${ed}<br><span class="sub">${esc(f.name)}</span><br><span class="sub">${sub}</span>`);
     li.onclick = (e) => { if (e.target.classList.contains("act")) return; openFloor(f.id); };
@@ -481,7 +481,7 @@ function render() {
       for (const e of fd.graph.edges) {
         const a = nodes[e.from], b = nodes[e.to]; if (!a || !b) continue;
         const at = { x1: toPx(a.x), y1: toPx(a.y), x2: toPx(b.x), y2: toPx(b.y) };
-        el("line", { ...at, class: "edge" + (isSel("edge", e.id) ? " sel" : "") }, svg);
+        el("line", { ...at, class: "edge" + (e.type === "room" ? " room" : "") + (isSel("edge", e.id) ? " sel" : "") }, svg);
         el("line", { ...at, class: "edge hit", "data-kind": "edge", "data-id": e.id }, svg);
       }
       for (const n of fd.graph.nodes) el("circle", { cx: toPx(n.x), cy: toPx(n.y), r: (isSel("node", n.id) ? 7 : 5) / k,

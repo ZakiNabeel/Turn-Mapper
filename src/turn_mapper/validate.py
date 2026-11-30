@@ -58,7 +58,15 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
     walls = [
         LineString([w["a"], w["b"]]).buffer(max(w.get("thickness_m", 0.1), 0.02) * 0.35) for w in fd["walls"]
     ]
-    wall_u = prep(unary_union(walls)) if walls else None
+    wall_geom = unary_union(walls) if walls else None
+    wall_u = prep(wall_geom) if walls else None
+    # room edges (0.1.4) stay inside their room; a door link may also use its own door opening
+    room_poly = {}
+    for r in fd.get("rooms", []):
+        if len(r.get("polygon") or []) >= 3:
+            rp = Polygon(r["polygon"])
+            room_poly[r["id"]] = rp if rp.is_valid else rp.buffer(0)
+    door_of = {d["id"]: d for d in fd.get("doors", [])}
     g = nx.Graph()
     g.add_nodes_from(nodes)
     for e in fd["graph"]["edges"]:
@@ -71,7 +79,11 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
             errors.append(
                 Issue("EDGE_LENGTH_MISMATCH", f"length_m {e['length_m']} != {seg.length:.3f}", e["id"])
             )
-        if not region.contains(seg):
+        if e["type"] == "room":
+            err = _room_edge_error(a, b, seg, room_poly, door_of, walk, wall_geom, inside_tol_m)
+            if err:
+                errors.append(Issue(err[0], err[1], e["id"]))
+        elif not region.contains(seg):
             errors.append(Issue("EDGE_OUTSIDE_WALKABLE", "edge leaves the walkable area", e["id"]))
         elif wall_u is not None and e["type"] != "door" and wall_u.intersects(seg):
             errors.append(Issue("EDGE_CROSSES_WALL", "edge intersects a wall", e["id"]))
@@ -105,12 +117,38 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
     return errors, warnings
 
 
+def _room_edge_error(a, b, seg, room_poly, door_of, walk, wall_geom, tol) -> tuple[str, str] | None:
+    """A room edge joins two nodes of one room, or a room node to a door node of that room."""
+    rooms = {n.get("room_id") for n in (a, b) if n.get("kind") == "room"}
+    if len(rooms) != 1 or None in rooms:
+        return ("ROOM_EDGE_BAD_ENDS", "a room edge must join nodes of one room (or a door to it)")
+    rp = room_poly.get(next(iter(rooms)))
+    if rp is None:
+        return ("ROOM_EDGE_BAD_ENDS", "room edge refers to a missing room")
+    area = rp.buffer(tol)
+    zone = None
+    other = [n for n in (a, b) if n.get("kind") != "room"]
+    if other:
+        d = door_of.get(other[0].get("door_id") or "")
+        if other[0].get("kind") != "door" or d is None:
+            return ("ROOM_EDGE_BAD_ENDS", "a room edge leaves the room only through a door node")
+        zone = LineString([d["a"], d["b"]]).buffer(0.35)
+        area = area.union(zone).union(walk.buffer(tol))
+    if not area.contains(seg):
+        return ("EDGE_OUTSIDE_ROOM", "room edge leaves its room")
+    rest = seg.difference(zone) if zone is not None else seg
+    if wall_geom is not None and not rest.is_empty and wall_geom.intersects(rest):
+        return ("EDGE_CROSSES_WALL", "edge intersects a wall")
+    return None
+
+
 def route_lengths(fd: dict, pairs: int = 20, seed: int = 0) -> list[tuple[str, str, float | None, list[str]]]:
     """A* between random POI pairs (sanity check for the QA report)."""
     nodes = {n["id"]: (n["x"], n["y"]) for n in fd["graph"]["nodes"]}
     g = nx.Graph()
     for e in fd["graph"]["edges"]:
-        g.add_edge(e["from"], e["to"], weight=e["length_m"])
+        if e["type"] != "room":  # POI to POI never goes through a room (ADR-021)
+            g.add_edge(e["from"], e["to"], weight=e["length_m"])
     pois = fd["pois"]
     rng = np.random.default_rng(seed)
     out = []

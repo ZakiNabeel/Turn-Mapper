@@ -110,16 +110,22 @@ class VenueGraph:
         self.links = list(venue.get("transitions") or []) + list(extra_links or [])
         self.g = nx.Graph()
         self.nodes: dict[tuple[str, str], tuple[float, float]] = {}
+        # room nodes (contract 0.1.4): (floor, node) -> room id; room edges are used only inside the start or
+        # end room, so a route never cuts through a room (ADR-021)
+        self.room_of: dict[tuple[str, str], str] = {}
         walk = self.costs["walk_mps"]
         for fid, fl in floors.items():
             for n in fl["graph"]["nodes"]:
                 self.nodes[(fid, n["id"])] = (float(n["x"]), float(n["y"]))
                 self.g.add_node((fid, n["id"]))
+                if n.get("kind") == "room" and n.get("room_id"):
+                    self.room_of[(fid, n["id"])] = n["room_id"]
             for e in fl["graph"]["edges"]:
                 a, b = (fid, e["from"]), (fid, e["to"])
                 if a not in self.nodes or b not in self.nodes:
                     continue
                 length = float(e["length_m"])
+                room = self.room_of.get(a) or self.room_of.get(b)
                 self.g.add_edge(
                     a,
                     b,
@@ -128,6 +134,7 @@ class VenueGraph:
                     kind="floor",
                     step_free=e.get("accessible") is not False,
                     link=None,
+                    room=(fid, room) if (e.get("type") == "room" or room) else None,
                 )
         for k in self.links:
             a = (k["from"]["floor_id"], k["from"]["node_id"])
@@ -206,9 +213,19 @@ class VenueGraph:
     def route(self, start: Place | str, end: Place | str, step_free: bool = False) -> Route | None:
         a = start if isinstance(start, Place) else self._one(start)
         b = end if isinstance(end, Place) else self._one(end)
-        g = self.g
-        if step_free:
-            g = nx.subgraph_view(self.g, filter_edge=lambda u, v: self.g[u][v]["step_free"])
+        rooms = {
+            (n[0], self.room_of[n])
+            for n in ((a.floor_id, a.node_id), (b.floor_id, b.node_id))
+            if n in self.room_of
+        }
+
+        def usable(u, v) -> bool:
+            ed = self.g[u][v]
+            if step_free and not ed["step_free"]:
+                return False
+            return ed.get("room") is None or ed["room"] in rooms
+
+        g = nx.subgraph_view(self.g, filter_edge=usable)
         try:
             path = nx.shortest_path(g, (a.floor_id, a.node_id), (b.floor_id, b.node_id), weight="time")
         except (nx.NetworkXNoPath, nx.NodeNotFound):

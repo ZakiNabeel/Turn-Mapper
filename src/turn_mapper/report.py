@@ -63,6 +63,23 @@ def overlay(fr: FloorResult) -> np.ndarray:
     return vis
 
 
+def draw_room_graph(vis: np.ndarray, fd: dict) -> np.ndarray:
+    """Room nodes and edges (contract 0.1.4) from the metric floor dict, in violet, on an overlay."""
+    s = fd["transform"]["scale_m_per_px"]
+    nodes = {n["id"]: n for n in fd["graph"]["nodes"]}
+
+    def px(n):
+        return int(round(n["x"] / s)), int(round(n["y"] / s))
+
+    for e in fd["graph"]["edges"]:
+        if e["type"] == "room":
+            cv2.line(vis, px(nodes[e["from"]]), px(nodes[e["to"]]), (200, 60, 150), 1, cv2.LINE_AA)
+    for n in nodes.values():
+        if n.get("kind") == "room":
+            cv2.circle(vis, px(n), 3, (200, 60, 150), -1, cv2.LINE_AA)
+    return vis
+
+
 def route_overlay(fr: FloorResult, routes: list) -> np.ndarray:
     vis = (0.55 * cv2.cvtColor(fr.image.rgb, cv2.COLOR_RGB2BGR) + 0.45 * 255).astype(np.uint8)
     nodes = fr.graph.nodes

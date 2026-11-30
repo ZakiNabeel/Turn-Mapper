@@ -124,13 +124,16 @@ the contract.
 
   "graph": {
     "nodes": [
-      { "id": "n1", "x": 10.4, "y": 3.5, "kind": "corridor" },           // corridor | junction | door | transition
+      { "id": "n1", "x": 10.4, "y": 3.5, "kind": "corridor" },           // corridor | junction | door | transition | room
       { "id": "n2", "x": 10.4, "y": 5.0, "kind": "door", "door_id": "d1" },
-      { "id": "n9", "x": 2.1, "y": 9.0, "kind": "transition", "transition": "stairs" }   // stairs | lift | escalator
+      { "id": "n9", "x": 2.1, "y": 9.0, "kind": "transition", "transition": "stairs" },  // stairs | lift | escalator
+      { "id": "rr1.1", "x": 11.0, "y": 8.4, "kind": "room", "room_id": "r1" }            // inside a room (0.1.4)
     ],
     "edges": [
-      { "id": "e1", "from": "n1", "to": "n2", "length_m": 1.5, "type": "door",   // corridor | door | stairs | lift | escalator
-        "bidirectional": true, "accessible": null, "provenance": { "source": "auto" } }
+      { "id": "e1", "from": "n1", "to": "n2", "length_m": 1.5, "type": "door",   // corridor | door | stairs | lift | escalator | room
+        "bidirectional": true, "accessible": null, "provenance": { "source": "auto" } },
+      { "id": "rer1.1", "from": "n2", "to": "rr1.1", "length_m": 3.43, "type": "room",  // door -> inside the room (0.1.4)
+        "bidirectional": true, "accessible": null, "provenance": { "source": "auto", "confidence": 0.6 } }
     ]
   },
 
@@ -149,6 +152,11 @@ the contract.
 - `provenance.source ∈ {auto, manual, corrected}`; `confidence ∈ [0,1]`, absent for manual.
 - `accessible`: on floor elements `null` unless verified (context §5.12); on transitions it follows the type (3.2).
 - Edge rules: endpoints exist; `length_m` = Euclidean ±1 cm; no wall intersection except a door edge through its own door; inside walkable (5 cm tolerance).
+- Room edges (0.1.4): join two nodes of one room, or a room node and a door node of that room; stay inside the room
+  (5 cm), a door link may also use its door opening (0.35 m around it) and the walkable area; cross no wall outside
+  the door opening. `walkable` still means circulation only; rooms are their polygons.
+- Routing with room nodes (0.1.4): use `type: "room"` edges only inside the room where the route starts or ends, so
+  routes never pass through a room. Room nodes are regenerated from rooms and doors; edit those, not the nodes.
 - Every POI references an existing node on the same floor.
 - Consumers ignore unknown optional fields; reject unknown MAJOR versions.
 

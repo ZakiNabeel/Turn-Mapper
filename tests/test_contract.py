@@ -52,7 +52,7 @@ def test_multifloor_fixture_has_typed_links_and_frames():
     from turn_mapper.route import VenueGraph
 
     pkg = load_package(str(MF))
-    assert pkg["venue"]["schema_version"] == "0.1.3"
+    assert pkg["venue"]["schema_version"] == "0.1.4"
     types = {t["type"] for t in pkg["venue"]["transitions"]}
     assert {"stairs", "lift", "walkway"} <= types
     assert all("building_frame" in fd for fd in pkg["floors"].values())

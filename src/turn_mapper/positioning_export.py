@@ -66,6 +66,29 @@ def _clean(poly: Polygon) -> Polygon:
     return poly if poly.is_valid else poly.buffer(0)
 
 
+def _extra_room_door_links(fd: dict) -> set[str]:
+    """Room graphs (contract 0.1.4) join each room's doors through the room. This app's graph has no edge
+    types, so a route could cut through a classroom with two doors; keep one door link per room (the door
+    with a destination, else the first) and drop the others."""
+    kind = {n["id"]: n.get("kind") for n in fd["graph"]["nodes"]}
+    room = {n["id"]: n.get("room_id") for n in fd["graph"]["nodes"] if n.get("kind") == "room"}
+    poi_nodes = {p["node_id"] for p in fd.get("pois", [])}
+    by_room: dict[str, list[tuple[bool, str]]] = {}
+    for e in fd["graph"]["edges"]:
+        if e.get("type") != "room":
+            continue
+        ends = (e["from"], e["to"])
+        door = [x for x in ends if kind.get(x) == "door"]
+        rid = next((room[x] for x in ends if x in room), None)
+        if door and rid:
+            by_room.setdefault(rid, []).append((door[0] not in poi_nodes, e["id"]))
+    skip = set()
+    for links in by_room.values():
+        links.sort()
+        skip |= {eid for _, eid in links[1:]}
+    return skip
+
+
 def _room_kind(r: dict) -> str:
     return "stairs" if (r.get("category") or "") in ("stairs_or_lift", "stairs", "lift") else "room"
 
@@ -188,8 +211,9 @@ def to_venue_package(
                 }
             )
             node_floor[nid] = fid
+        skip = _extra_room_door_links(fd)
         for e in fd["graph"]["edges"]:
-            if e["from"] not in ids or e["to"] not in ids:
+            if e["from"] not in ids or e["to"] not in ids or e["id"] in skip:
                 continue
             na = next(n for n in nodes if n["id"] == ids[e["from"]])
             nb = next(n for n in nodes if n["id"] == ids[e["to"]])

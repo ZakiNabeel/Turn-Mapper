@@ -1,10 +1,10 @@
 {
- "schema_version": "0.1.3",
+ "schema_version": "0.1.4",
  "generator": {
   "name": "turn-mapper",
   "version": "0.4.0",
-  "git_commit": "8f6426a",
-  "run_id": "2026-11-27T06-11-09Z_lshape",
+  "git_commit": "8005a9f",
+  "run_id": "2026-11-30T14-30-36Z_lshape",
   "model": {
    "name": "classical",
    "checksum": null
@@ -1724,6 +1724,414 @@
        "provenance": {
         "source": "auto"
        }
+      },
+      {
+       "id": "rs1.1",
+       "x": 4.429,
+       "y": 4.32,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s1",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs1.2",
+       "x": 2.776,
+       "y": 3.077,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s1",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs1.3",
+       "x": 6.134,
+       "y": 3.107,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s1",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs2.1",
+       "x": 10.019,
+       "y": 4.342,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s2",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs2.2",
+       "x": 12.84,
+       "y": 3.408,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s2",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs2.3",
+       "x": 10.019,
+       "y": 2.475,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s2",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs3.1",
+       "x": 19.433,
+       "y": 4.28,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s3",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs3.2",
+       "x": 17.168,
+       "y": 2.46,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s3",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs3.3",
+       "x": 20.754,
+       "y": 2.916,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s3",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs3.4",
+       "x": 16.535,
+       "y": 4.277,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s3",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs4.1",
+       "x": 24.449,
+       "y": 4.268,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s4",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs4.2",
+       "x": 28.412,
+       "y": 2.606,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s4",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs4.3",
+       "x": 25.105,
+       "y": 2.503,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s4",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs4.4",
+       "x": 27.769,
+       "y": 4.379,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s4",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs6.1",
+       "x": 5.706,
+       "y": 10.748,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s6",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs6.2",
+       "x": 11.01,
+       "y": 10.748,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s6",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs6.3",
+       "x": 2.922,
+       "y": 10.748,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s6",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs6.4",
+       "x": 8.491,
+       "y": 10.748,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s6",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs7.1",
+       "x": 17.209,
+       "y": 10.752,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s7",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs7.2",
+       "x": 19.008,
+       "y": 10.752,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s7",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.1",
+       "x": 10.564,
+       "y": 17.365,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.2",
+       "x": 6.605,
+       "y": 20.398,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.3",
+       "x": 7.198,
+       "y": 14.649,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.4",
+       "x": 11.172,
+       "y": 20.366,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.5",
+       "x": 7.198,
+       "y": 17.386,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.6",
+       "x": 10.576,
+       "y": 14.649,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs10.7",
+       "x": 8.887,
+       "y": 20.336,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s10",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.1",
+       "x": 17.702,
+       "y": 17.795,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.2",
+       "x": 21.933,
+       "y": 14.936,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.3",
+       "x": 21.572,
+       "y": 20.577,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.4",
+       "x": 17.396,
+       "y": 14.836,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.5",
+       "x": 21.141,
+       "y": 17.89,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.6",
+       "x": 18.187,
+       "y": 20.572,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "rs11.7",
+       "x": 19.644,
+       "y": 15.003,
+       "kind": "room",
+       "door_id": null,
+       "room_id": "s11",
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
       }
      ],
      "edges": [
@@ -1989,6 +2397,669 @@
        "accessible": null,
        "provenance": {
         "source": "auto"
+       }
+      },
+      {
+       "id": "res1.1",
+       "from": "rs1.1",
+       "to": "rs1.2",
+       "length_m": 2.068,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res1.2",
+       "from": "rs1.1",
+       "to": "rs1.3",
+       "length_m": 2.092,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res1.3",
+       "from": "n8",
+       "to": "rs1.1",
+       "length_m": 1.551,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res2.4",
+       "from": "rs2.1",
+       "to": "rs2.2",
+       "length_m": 2.972,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res2.5",
+       "from": "rs2.1",
+       "to": "rs2.3",
+       "length_m": 1.867,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res2.6",
+       "from": "rs2.2",
+       "to": "rs2.3",
+       "length_m": 2.971,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res2.7",
+       "from": "n10",
+       "to": "rs2.1",
+       "length_m": 1.54,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.8",
+       "from": "rs3.1",
+       "to": "rs3.2",
+       "length_m": 2.906,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.9",
+       "from": "rs3.1",
+       "to": "rs3.3",
+       "length_m": 1.899,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.10",
+       "from": "rs3.1",
+       "to": "rs3.4",
+       "length_m": 2.898,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.11",
+       "from": "rs3.2",
+       "to": "rs3.3",
+       "length_m": 3.615,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.12",
+       "from": "rs3.2",
+       "to": "rs3.4",
+       "length_m": 1.924,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res3.13",
+       "from": "n12",
+       "to": "rs3.1",
+       "length_m": 1.644,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.14",
+       "from": "rs4.1",
+       "to": "rs4.3",
+       "length_m": 1.883,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.15",
+       "from": "rs4.1",
+       "to": "rs4.4",
+       "length_m": 3.322,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.16",
+       "from": "rs4.2",
+       "to": "rs4.3",
+       "length_m": 3.309,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.17",
+       "from": "rs4.2",
+       "to": "rs4.4",
+       "length_m": 1.886,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.18",
+       "from": "rs4.3",
+       "to": "rs4.4",
+       "length_m": 3.258,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res4.19",
+       "from": "n14",
+       "to": "rs4.1",
+       "length_m": 1.691,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res6.20",
+       "from": "rs6.1",
+       "to": "rs6.3",
+       "length_m": 2.784,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res6.21",
+       "from": "rs6.1",
+       "to": "rs6.4",
+       "length_m": 2.785,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res6.22",
+       "from": "rs6.2",
+       "to": "rs6.4",
+       "length_m": 2.519,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res6.23",
+       "from": "n16",
+       "to": "rs6.1",
+       "length_m": 1.978,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res7.24",
+       "from": "rs7.1",
+       "to": "rs7.2",
+       "length_m": 1.799,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res7.25",
+       "from": "n18",
+       "to": "rs7.1",
+       "length_m": 1.623,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.26",
+       "from": "rs10.1",
+       "to": "rs10.3",
+       "length_m": 4.325,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.27",
+       "from": "rs10.1",
+       "to": "rs10.4",
+       "length_m": 3.062,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.28",
+       "from": "rs10.1",
+       "to": "rs10.5",
+       "length_m": 3.366,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.29",
+       "from": "rs10.1",
+       "to": "rs10.6",
+       "length_m": 2.716,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.30",
+       "from": "rs10.1",
+       "to": "rs10.7",
+       "length_m": 3.412,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.31",
+       "from": "rs10.2",
+       "to": "rs10.4",
+       "length_m": 4.567,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.32",
+       "from": "rs10.2",
+       "to": "rs10.5",
+       "length_m": 3.07,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.33",
+       "from": "rs10.2",
+       "to": "rs10.7",
+       "length_m": 2.283,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.34",
+       "from": "rs10.3",
+       "to": "rs10.5",
+       "length_m": 2.737,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.35",
+       "from": "rs10.3",
+       "to": "rs10.6",
+       "length_m": 3.378,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.36",
+       "from": "rs10.4",
+       "to": "rs10.7",
+       "length_m": 2.285,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.37",
+       "from": "rs10.5",
+       "to": "rs10.7",
+       "length_m": 3.399,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res10.38",
+       "from": "n20",
+       "to": "rs10.1",
+       "length_m": 2.506,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.39",
+       "from": "rs11.1",
+       "to": "rs11.4",
+       "length_m": 2.975,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.40",
+       "from": "rs11.1",
+       "to": "rs11.5",
+       "length_m": 3.44,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.41",
+       "from": "rs11.1",
+       "to": "rs11.6",
+       "length_m": 2.819,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.42",
+       "from": "rs11.1",
+       "to": "rs11.7",
+       "length_m": 3.401,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.43",
+       "from": "rs11.2",
+       "to": "rs11.4",
+       "length_m": 4.538,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.44",
+       "from": "rs11.2",
+       "to": "rs11.5",
+       "length_m": 3.058,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.45",
+       "from": "rs11.2",
+       "to": "rs11.7",
+       "length_m": 2.29,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.46",
+       "from": "rs11.3",
+       "to": "rs11.5",
+       "length_m": 2.721,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.47",
+       "from": "rs11.3",
+       "to": "rs11.6",
+       "length_m": 3.385,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.48",
+       "from": "rs11.4",
+       "to": "rs11.7",
+       "length_m": 2.254,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.49",
+       "from": "rs11.5",
+       "to": "rs11.6",
+       "length_m": 3.99,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.50",
+       "from": "rs11.5",
+       "to": "rs11.7",
+       "length_m": 3.252,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
+       }
+      },
+      {
+       "id": "res11.51",
+       "from": "n22",
+       "to": "rs11.1",
+       "length_m": 2.064,
+       "type": "room",
+       "bidirectional": true,
+       "accessible": null,
+       "provenance": {
+        "source": "auto",
+        "confidence": 0.6
        }
       }
      ]

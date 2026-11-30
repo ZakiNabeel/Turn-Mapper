@@ -595,7 +595,8 @@ def _main_piece(fl: dict) -> list[dict]:
     if not g:
         return []
     big = max(nx.connected_components(g), key=len)
-    return [n for n in fl["graph"]["nodes"] if n["id"] in big]
+    # links land on the corridor graph, never inside a room (room nodes, contract 0.1.4)
+    return [n for n in fl["graph"]["nodes"] if n["id"] in big and n.get("kind") != "room"]
 
 
 def side_node(fl: dict, side: str) -> str:
@@ -684,7 +685,7 @@ def resolve_place(floors: dict[str, dict], ref: str) -> tuple[str, str]:
         g.add_nodes_from(ids)
         g.add_edges_from((e["from"], e["to"]) for e in fl["graph"]["edges"])
         big = max(nx.connected_components(g), key=len) if ids else set()
-        cand = [n for n in fl["graph"]["nodes"] if n["id"] in big]
+        cand = [n for n in fl["graph"]["nodes"] if n["id"] in big and n.get("kind") != "room"]
         if not cand:
             raise KeyError(f"connection end {ref!r}: floor has no graph")
         n = min(cand, key=lambda n: math.dist((n["x"], n["y"]), (x, y)))
