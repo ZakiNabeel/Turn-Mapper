@@ -21,6 +21,8 @@ Lengths are flagged estimates (``length_estimated``) unless given: stairs 6 m pe
 
 from __future__ import annotations
 
+import copy
+import json
 import math
 import re
 
@@ -83,11 +85,35 @@ def _wall_raster(fl: dict, scale: float = 1.0, res: float = REG_RES_M) -> np.nda
     return img
 
 
+_REG_CACHE: dict[str, dict] = {}  # registration depends only on the two floors' walls and bounds
+_REG_CACHE_MAX = 512
+
+
+def _reg_key(fa: dict, fb: dict, res: float) -> str:
+    import hashlib
+
+    def part(fl: dict):
+        return [fl.get("bounds_m"), [(w["a"], w["b"], w.get("thickness_m")) for w in fl.get("walls", [])]]
+
+    raw = json.dumps([part(fa), part(fb), res], sort_keys=True, default=str)
+    return hashlib.sha1(raw.encode()).hexdigest()
+
+
 def register_floors(fa: dict, fb: dict, res: float = REG_RES_M) -> dict:
     """Similarity transform mapping fb's metric frame onto fa's: {'matrix', 'scale', 'score', 'method'}.
 
     Searches scales 0.67-1.5; for each, phase correlation gives the shift; the score is the share of fb's wall
-    pixels within 0.5 m of fa's walls after the shift (both shift signs tried)."""
+    pixels within 0.5 m of fa's walls after the shift (both shift signs tried). Results are remembered per
+    pair of wall drawings: Studio relinks the venue after every edit, and edits rarely touch walls."""
+    key = _reg_key(fa, fb, res)
+    if key not in _REG_CACHE:
+        if len(_REG_CACHE) >= _REG_CACHE_MAX:
+            _REG_CACHE.pop(next(iter(_REG_CACHE)))
+        _REG_CACHE[key] = _register_floors(fa, fb, res)
+    return copy.deepcopy(_REG_CACHE[key])
+
+
+def _register_floors(fa: dict, fb: dict, res: float) -> dict:
     import cv2
 
     A = _wall_raster(fa, 1.0, res)

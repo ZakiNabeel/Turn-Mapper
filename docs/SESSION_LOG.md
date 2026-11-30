@@ -302,3 +302,17 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
 - Checked in Chromium (Playwright) on a test project: click → edge selected and centred; `.` → next
   error → rooms needing a door; delete from the fix bar → list updates; no console errors.
 - Tests 163 passed; ruff clean.
+
+## 2026-11-30 — Studio: saving was slow ("Saving and validating…" for seconds)
+
+- Measured on a copy of the laptop's FAST project (A-F1: 217 nodes, 296 edges, 32 rooms, 154 walls):
+  the save itself is 0.35 s (tidy 0.01, relink 0.04, room graphs 0.12, validate 0.15). After every
+  save the editor also refreshes the venue links (`GET /links`), which took 4.2 s: 95% in
+  `link.building_frames → register_floors` (FFT wall registration between the floors of a building,
+  41 scales × 11 pairs). Quick edits started several of these at once, and CPU-bound threads slowed
+  the next save.
+- Fix: `register_floors` results are cached per pair of wall drawings (sha1 of bounds + walls; same
+  result, checked): links 4.2 s → 0.05 s after the first call. The editor runs one links refresh at
+  a time (edits meanwhile ask for one more), and a queued save with no new edits is skipped.
+- Browser check on the FAST copy: 6 edits 250 ms apart → 1 PUT, 1 links call, "Saved" 1.1 s after the
+  last edit (0.5 s of it is the autosave delay). Tests 163 passed; ruff clean.

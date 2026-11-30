@@ -424,9 +424,16 @@ function renderChecks() {
   const again = all.findIndex((x) => `${x.code}|${x.ref}` === S.issueKey);
   if (again >= 0) { S.issueIdx = again; const li = $(`#issueList li.issue[data-idx="${again}"]`); li.classList.add("on"); renderIssueTools(all[again], issueTarget(all[again])); }
 }
+// One links request at a time: edits that arrive meanwhile ask for one more refresh, not one each.
 async function renderLinks() {
-  const ul = $("#linkList"); if (!S.pid) return; ul.innerHTML = "";
+  if (S.linksBusy) { S.linksAgain = true; return; }
+  S.linksBusy = true;
+  try { do { S.linksAgain = false; await renderLinksNow(); } while (S.linksAgain); } finally { S.linksBusy = false; }
+}
+async function renderLinksNow() {
+  const ul = $("#linkList"); if (!S.pid) return;
   let L; try { L = await api(`${P()}/links`); } catch (_) { return; }
+  ul.innerHTML = "";
   S.links = L;
   const key = (e) => `${e.floor_id}:${e.node_id}`;
   if (!L.links.length) ul.appendChild(h("li", { className: "empty" }, "No links (needs 2+ floors with stairs or lifts)."));
@@ -659,7 +666,9 @@ function saveFloor() {
 function flushSave() { return S.saveTimer ? saveFloor() : S.saveChain; }
 async function saveFloorNow() {
   if (!S.fd || !S.fid) return;
+  if (S.sentSeq === S.editSeq && S.sentFid === S.fid) return; // an earlier save already carried these edits
   const fid = S.fid, url = `${F()}/floor`, seq = S.editSeq;
+  S.sentSeq = seq; S.sentFid = fid;
   try {
     status("Saving and validating…", true);
     const r = await api(url, { method: "PUT", json: S.fd });  // the body is serialised right here
@@ -669,7 +678,7 @@ async function saveFloorNow() {
     renderPanels(); render(); S.project = await api(P()); renderFloors();
     const v = r.floor.validation;
     status(v.passed ? "Saved. Floor is valid." : `Saved. ${v.errors.length} error(s) block export (see Check).`);
-  } catch (e) { status("Save failed: " + e.message); }
+  } catch (e) { S.sentSeq = null; status("Save failed: " + e.message); } // the next save sends it again
 }
 function nearestNode(m, maxM = Infinity, skipRoom = false) {
   let best = null, bd = maxM;
