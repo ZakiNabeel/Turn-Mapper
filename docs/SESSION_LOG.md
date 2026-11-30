@@ -286,3 +286,19 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
     overwrites edits made while it was in flight; switching floor/project, Run, Revert, Scale, Export
     wait for pending saves (before, a save pending when switching floors could go to the wrong floor).
 - Tests: tests/test_studio_concurrency.py (5). Full suite 162 passed; ruff clean.
+
+## 2026-11-30 — Studio Check tab: click an issue to go to it
+
+- User request: clicking an error should show where it is. Clicking already centred on nodes, doors
+  and rooms, but A-F1's errors are edges (`me260` …), so nothing happened.
+- Now every issue with a place goes there: edges, nodes, doors, rooms, places, walls; zooms to about
+  15 m (or 3× the element), selects it (edges/doors drawn thick), flashes a ring, turns its layer on.
+  GRAPH_DISCONNECTED steps through the parts not joined to the main graph.
+- "Go to next error" button and the `.` key (any tab, so on Map you fix with the tools and press `.`
+  again). The chosen issue gets "Edit on map" and "Delete this edge/node/door/place".
+- ROOM_NEEDS_DOOR (live, every save) lists rooms without a door on the graph; it replaces the
+  automatic run's ROOM_NO_DOOR / ROOM_NOT_REACHABLE, which never went away after a fix. Auto warnings
+  about deleted elements are dropped too. `add_room_graphs` stats gain `rooms_without_door_ids`.
+- Checked in Chromium (Playwright) on a test project: click → edge selected and centred; `.` → next
+  error → rooms needing a door; delete from the fix bar → list updates; no console errors.
+- Tests 163 passed; ruff clean.

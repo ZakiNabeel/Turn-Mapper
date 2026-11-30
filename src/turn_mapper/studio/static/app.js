@@ -301,24 +301,128 @@ function issueRefXY(ref) {
   if (r) { const xs = r.polygon.map((p) => p[0]), ys = r.polygon.map((p) => p[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; }
   return null;
 }
+// Where an issue is on the map: what to select, the point (metres) to centre on, its size and its layer.
+function issueTarget(it) {
+  const fd = S.fd; if (!fd) return null;
+  if (it.code === "GRAPH_DISCONNECTED") return graphPartTarget();
+  const ref = it.ref; if (!ref) return null;
+  const nodes = Object.fromEntries(fd.graph.nodes.map((n) => [n.id, n]));
+  const n = nodes[ref];
+  if (n) return { sel: { kind: "node", id: ref }, xy: [n.x, n.y], span: 0, layer: "graph" };
+  const e = fd.graph.edges.find((x) => x.id === ref);
+  if (e && nodes[e.from] && nodes[e.to]) {
+    const a = nodes[e.from], b = nodes[e.to];
+    return { sel: { kind: "edge", id: ref }, xy: [(a.x + b.x) / 2, (a.y + b.y) / 2], span: Math.hypot(a.x - b.x, a.y - b.y), layer: "graph" };
+  }
+  const d = fd.doors.find((x) => x.id === ref);
+  if (d) return { sel: { kind: "door", id: ref }, xy: [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], span: Math.hypot(d.a[0] - d.b[0], d.a[1] - d.b[1]), layer: "doors" };
+  const r = fd.rooms.find((x) => x.id === ref);
+  if (r) {
+    const xs = r.polygon.map((q) => q[0]), ys = r.polygon.map((q) => q[1]);
+    return { sel: { kind: "room", id: ref }, xy: issueRefXY(ref), span: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), layer: "rooms" };
+  }
+  const p = fd.pois.find((x) => x.id === ref);
+  if (p && nodes[p.node_id]) return { sel: { kind: "poi", id: ref }, xy: [nodes[p.node_id].x, nodes[p.node_id].y], span: 0, layer: "pois" };
+  const w = fd.walls.find((x) => x.id === ref);
+  if (w) return { sel: null, xy: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], span: Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]), layer: "walls" };
+  return null;
+}
+// Graph parts, biggest first (part 0 is the main graph).
+function graphParts() {
+  const adj = new Map(S.fd.graph.nodes.map((n) => [n.id, []]));
+  for (const e of S.fd.graph.edges) if (adj.has(e.from) && adj.has(e.to)) { adj.get(e.from).push(e.to); adj.get(e.to).push(e.from); }
+  const seen = new Set(), parts = [];
+  for (const id of adj.keys()) {
+    if (seen.has(id)) continue;
+    const part = [id]; seen.add(id);
+    for (let i = 0; i < part.length; i++) for (const m of adj.get(part[i])) if (!seen.has(m)) { seen.add(m); part.push(m); }
+    parts.push(part);
+  }
+  return parts.sort((a, b) => b.length - a.length);
+}
+// Each click on "graph parts" shows the next part that is not joined to the main graph.
+function graphPartTarget() {
+  const parts = graphParts(); if (parts.length < 2) return null;
+  S.partIdx = ((S.partIdx || 0) % (parts.length - 1)) + 1;
+  const byId = Object.fromEntries(S.fd.graph.nodes.map((n) => [n.id, n]));
+  const pts = parts[S.partIdx].map((id) => byId[id]);
+  const xs = pts.map((n) => n.x), ys = pts.map((n) => n.y);
+  return { sel: { kind: "node", id: pts[0].id }, xy: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2],
+    span: Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), layer: "graph",
+    note: `Graph part ${S.partIdx + 1} of ${parts.length} (${pts.length} node${pts.length === 1 ? "" : "s"}) is not joined to the main graph. Click again for the next part.` };
+}
+function checkItems() {
+  const v = S.fd.validation;
+  const need = v.warnings.filter((x) => x.code === "ROOM_NEEDS_DOOR");
+  return v.errors.map((x) => ({ ...x, err: true })).concat(need, v.warnings.filter((x) => x.code !== "ROOM_NEEDS_DOOR"));
+}
+// Centre and zoom on an issue, select its element and flash a ring around it.
+function goToIssue(it, idx) {
+  const t = issueTarget(it);
+  S.issueIdx = idx; S.issueKey = `${it.code}|${it.ref}`;
+  $$("#issueList li.issue").forEach((x) => x.classList.toggle("on", Number(x.dataset.idx) === idx));
+  if (!t) { status(`${it.code}: this is about the whole floor, not one place on the map.`); renderIssueTools(it, null); return; }
+  if (t.layer && !S.layers[t.layer]) { S.layers[t.layer] = true; const c = $(`#layers input[data-layer="${t.layer}"]`); if (c) c.checked = true; }
+  S.sel = t.sel;
+  const vp = $("#viewport").getBoundingClientRect();
+  const showM = Math.max(15, 3 * (t.span || 0)); // metres across the shorter side of the view
+  S.view.k = Math.min(Math.max(Math.min(vp.width, vp.height) / toPx(showM), 0.05), 20);
+  centerOn(toPx(t.xy[0]), toPx(t.xy[1]));
+  S.flash = { xy: t.xy, r: Math.max(t.span / 2 + 1, 1.5), until: Date.now() + 2400 };
+  clearTimeout(S.flashTimer); S.flashTimer = setTimeout(render, 2500);
+  render(); renderProps(); renderIssueTools(it, t);
+  status(t.note || `${it.code}${it.ref ? " · " + it.ref : ""}: ${it.message}`);
+}
+// Under the chosen issue: fix it here, or open it on the Map tab with the element selected.
+function renderIssueTools(it, t) {
+  $$("#issueList .fixbar").forEach((x) => x.remove());
+  const li = $(`#issueList li.issue[data-idx="${S.issueIdx}"]`); if (!li || !t) return;
+  const bar = h("div", { className: "fixbar" });
+  const edit = h("button", {}, "Edit on map");
+  edit.onclick = (ev) => { ev.stopPropagation(); $('#tabs button[data-tab="map"]').click(); status("Selected on the map. Delete removes it; use the tools to redraw."); };
+  bar.appendChild(edit);
+  if (t.sel && ["edge", "node", "door", "poi"].includes(t.sel.kind) && it.code !== "ROOM_NEEDS_DOOR") {
+    const del = h("button", { className: "danger" }, `Delete this ${t.sel.kind === "poi" ? "place" : t.sel.kind}`);
+    del.onclick = (ev) => { ev.stopPropagation(); S.sel = t.sel; deleteSelected(); };
+    bar.appendChild(del);
+  }
+  li.appendChild(bar);
+}
+// "Next error": the one after the issue shown last (or the same position, if that one is fixed).
+function nextIssue() {
+  if (!S.fd) return;
+  const all = checkItems(); const errs = all.map((x, i) => [x, i]).filter(([x]) => x.err || x.code === "ROOM_NEEDS_DOOR");
+  if (!errs.length) { status("No errors left on this floor."); return; }
+  const cur = errs.findIndex(([x]) => `${x.code}|${x.ref}` === S.issueKey);
+  const pos = cur >= 0 ? (cur + 1) % errs.length : Math.min(errs.filter(([, i]) => i < (S.issueIdx ?? -1)).length, errs.length - 1);
+  const [it, i] = errs[pos];
+  goToIssue(it, i); // works from any tab: on Map, fix it with the tools, then press "." again
+  const li = $(`#issueList li.issue[data-idx="${i}"]`); if (li) li.scrollIntoView({ block: "nearest" });
+}
 function renderChecks() {
   const ul = $("#issueList"); ul.innerHTML = "";
   if (!S.fd) { $("#checkSummary").innerHTML = ""; return; }
   const v = S.fd.validation;
+  const all = checkItems();
+  const need = all.filter((x) => x.code === "ROOM_NEEDS_DOOR").length;
   $("#checkSummary").innerHTML = kv([["Export", v.passed ? '<span class="badge ok">allowed</span>' : '<span class="badge err">blocked by errors</span>'],
-    ["Errors", v.errors.length], ["Warnings", v.warnings.length]]);
-  const all = v.errors.map((x) => ({ ...x, err: true })).concat(v.warnings);
+    ["Errors", v.errors.length], ["Rooms without a door", need], ["Other warnings", v.warnings.length - need]]) +
+    '<p class="note">Click an issue to go to it on the map.</p>';
+  const nx = h("button", { className: "primary wide" }, "Go to next error  (key: .)");
+  nx.disabled = !(v.errors.length || need); nx.onclick = nextIssue;
+  $("#checkSummary").appendChild(nx);
   if (!all.length) ul.appendChild(h("li", { className: "empty" }, "No issues."));
-  for (const it of all) {
-    const li = h("li", { className: "issue" + (it.err ? " err" : "") }, `<code>${esc(it.code)}</code>${it.ref ? ` · ${esc(it.ref)}` : ""}<br>${esc(it.message)}`);
-    li.onclick = () => {
-      const xy = issueRefXY(it.ref); if (!xy) return;
-      const kind = S.fd.graph.nodes.some((n) => n.id === it.ref) ? "node" : S.fd.doors.some((d) => d.id === it.ref) ? "door" : S.fd.rooms.some((r) => r.id === it.ref) ? "room" : null;
-      if (kind) S.sel = { kind, id: it.ref };
-      centerOn(toPx(xy[0]), toPx(xy[1])); render(); renderProps();
-    };
+  all.forEach((it, i) => {
+    const kind = it.err ? " err" : it.code === "ROOM_NEEDS_DOOR" ? " door" : "";
+    const tip = it.code === "ROOM_NEEDS_DOOR" ? ". Draw its door with Door (D)." : "";
+    const li = h("li", { className: "issue" + kind }, `<code>${esc(it.code)}</code>${it.ref ? ` · ${esc(it.ref)}` : ""}<br>${esc(it.message)}${tip}`);
+    li.dataset.idx = i;
+    li.onclick = () => goToIssue(it, i);
     ul.appendChild(li);
-  }
+  });
+  // after a save the list is rebuilt: keep the issue that was shown, if it is still there
+  const again = all.findIndex((x) => `${x.code}|${x.ref}` === S.issueKey);
+  if (again >= 0) { S.issueIdx = again; const li = $(`#issueList li.issue[data-idx="${again}"]`); li.classList.add("on"); renderIssueTools(all[again], issueTarget(all[again])); }
 }
 async function renderLinks() {
   const ul = $("#linkList"); if (!S.pid) return; ul.innerHTML = "";
@@ -406,7 +510,7 @@ function selected() {
 }
 function renderProps() {
   const box = $("#props"); const x = selected();
-  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable, R room.</p>'; return; }
+  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable, R room. Press . to go to the next error.</p>'; return; }
   const k = S.sel.kind;
   let html = `<div class="label">${k} <code>${esc(x.id)}</code> <span class="badge">${esc(x.provenance ? x.provenance.source : "")}</span></div>`;
   if (k === "room") {
@@ -515,6 +619,8 @@ function render() {
   }
   const meas = S.pairs.map((p) => [p.p1_px, p.p2_px]); if (S.tool === "measure" && S.draft.length) meas.push(S.draft.length === 1 ? [S.draft[0], S.draft[0]] : S.draft);
   for (const [a, b] of meas) { el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: "meas" }, svg); for (const p of [a, b]) el("circle", { cx: p[0], cy: p[1], r: 4 / k, class: "measpt" }, svg); }
+  // the issue just picked in Check: a pulsing ring around it
+  if (fd && S.flash && Date.now() < S.flash.until) el("circle", { cx: toPx(S.flash.xy[0]), cy: toPx(S.flash.xy[1]), r: Math.max(toPx(S.flash.r), 16 / k), class: "issuept" }, svg);
 }
 const isSel = (kind, id) => S.sel && S.sel.kind === kind && S.sel.id === id;
 
@@ -737,6 +843,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Delete" || e.key === "Backspace") { deleteSelected(); return; }
   if (e.key === "Escape") { S.draft = []; render(); return; }
   if (e.key === "Enter") { finishDraft(); return; }
+  if (e.key === ".") { nextIssue(); return; }
   const map = { s: "select", n: "node", e: "edge", d: "door", p: "poi", v: "void", w: "walk", r: "room" };
   if (S.tab === "map" && map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
 });

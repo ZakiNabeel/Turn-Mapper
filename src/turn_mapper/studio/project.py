@@ -105,6 +105,32 @@ def read_json(path: Path):
     return obj
 
 
+# warnings of the automatic run about rooms and doors; on an edited floor ROOM_NEEDS_DOOR replaces them
+STALE_ROOM_WARNINGS = {"ROOM_NO_DOOR", "ROOM_NOT_REACHABLE"}
+
+
+def room_door_warnings(fd: dict, room_ids: list[str]) -> list[dict]:
+    """One warning per room that has no door on the graph (so no inside nodes and no route to it)."""
+    rooms = {r["id"]: r for r in fd.get("rooms", [])}
+    out = []
+    for rid in room_ids:
+        r = rooms.get(rid, {})
+        name = r.get("label") or r.get("name")
+        what = f"'{name}'" if name else "room"
+        msg = f"{what} has no door on the graph, so routes cannot reach it"
+        out.append({"code": "ROOM_NEEDS_DOOR", "ref": rid, "message": msg})
+    return out
+
+
+def live_auto_warnings(auto: list[dict], fd: dict) -> list[dict]:
+    """The automatic run's warnings that still apply: none about elements since deleted, and none about
+    rooms without doors (``room_door_warnings`` checks that on every save)."""
+    ids = {x["id"] for k in ("rooms", "doors", "pois", "walls") for x in fd.get(k, [])}
+    ids |= {x["id"] for k in ("nodes", "edges") for x in fd["graph"][k]}
+    keep = [w for w in auto if w.get("code") not in STALE_ROOM_WARNINGS]
+    return [w for w in keep if not w.get("ref") or w["ref"] in ids]
+
+
 def _floor_op(fn):
     """Edits of one floor run one at a time; a request for the same floor waits for the one before."""
 
@@ -492,7 +518,9 @@ class Studio:
             "passed": not errs,
             "forced": False,
             "errors": [e.to_dict() for e in errs],
-            "warnings": [w.to_dict() for w in warns] + rec.get("auto_warnings", []),
+            "warnings": [w.to_dict() for w in warns]
+            + room_door_warnings(fdict, room_stats["rooms_without_door_ids"])
+            + live_auto_warnings(rec.get("auto_warnings", []), fdict),
         }
         write_json_atomic(self.fdir(pid, fid) / "floor.json", fdict, backup=True)
         rec["summary"] = {

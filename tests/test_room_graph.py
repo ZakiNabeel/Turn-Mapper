@@ -242,3 +242,35 @@ def test_studio_walkable_over_a_room_turns_it_into_corridor(converted):
     room = fd["rooms"][0]
     out = walkable_edit(fd, room["polygon"], "add")
     assert not any(r["id"] == room["id"] for r in out["rooms"])
+
+
+def test_studio_lists_rooms_that_need_a_door_and_drops_stale_run_warnings(converted):
+    """Check tab: one live ROOM_NEEDS_DOOR per room without a door on the graph; the automatic run's
+    room/door warnings and warnings about deleted elements are not carried over."""
+    from turn_mapper.studio.project import live_auto_warnings, room_door_warnings
+
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    rid = next(n["room_id"] for n in fd["graph"]["nodes"] if n["kind"] == "room")
+    gone = {d["id"] for d in fd["doors"] if d.get("room_id") == rid}
+    room = Polygon(next(r["polygon"] for r in fd["rooms"] if r["id"] == rid))
+    gone |= {
+        d["id"]
+        for d in fd["doors"]
+        if room.distance(Point((d["a"][0] + d["b"][0]) / 2, (d["a"][1] + d["b"][1]) / 2)) < 0.4
+    }
+    fd["doors"] = [d for d in fd["doors"] if d["id"] not in gone]
+    dn = {n["id"] for n in fd["graph"]["nodes"] if n.get("door_id") in gone}
+    fd["graph"]["nodes"] = [n for n in fd["graph"]["nodes"] if n["id"] not in dn]
+    fd["graph"]["edges"] = [e for e in fd["graph"]["edges"] if e["from"] not in dn and e["to"] not in dn]
+    stats = add_room_graphs(fd)
+    assert rid in stats["rooms_without_door_ids"]
+    assert len(stats["rooms_without_door_ids"]) == stats["rooms_without_door_node"]
+    w = room_door_warnings(fd, stats["rooms_without_door_ids"])
+    assert {x["ref"] for x in w if x["code"] == "ROOM_NEEDS_DOOR"} == set(stats["rooms_without_door_ids"])
+    auto = [
+        {"code": "ROOM_NO_DOOR", "ref": rid, "message": "no door detected for this room"},
+        {"code": "POI_NEEDS_REVIEW", "ref": "deleted-poi", "message": "x"},
+        {"code": "SCALE_ESTIMATED", "ref": None, "message": "y"},
+    ]
+    assert [x["code"] for x in live_auto_warnings(auto, fd)] == ["SCALE_ESTIMATED"]

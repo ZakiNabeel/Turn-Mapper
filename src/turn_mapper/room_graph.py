@@ -162,6 +162,7 @@ def add_room_graphs(
     door_node = {n["door_id"]: n for n in g["nodes"] if n.get("kind") == "door" and n.get("door_id")}
     doors = {d["id"]: d for d in fd.get("doors", [])}
     stats = {"rooms": 0, "rooms_without_door_node": 0, "rooms_skipped": 0, "nodes": 0, "edges": 0}
+    no_door: list[str] = []  # rooms a person must give a door (Studio lists them)
     eid = 0
 
     for room in fd.get("rooms", []):
@@ -188,6 +189,7 @@ def add_room_graphs(
                 mine.append((dn, d))
         if not mine:
             stats["rooms_without_door_node"] += 1
+            no_door.append(rid)
             continue
 
         inner = poly.buffer(-clearance_m)
@@ -262,6 +264,7 @@ def add_room_graphs(
                 break
         if not linked:
             stats["rooms_without_door_node"] += 1
+            no_door.append(rid)
             continue
         g["nodes"] += new_nodes
         g["edges"] += new_edges
@@ -269,4 +272,5 @@ def add_room_graphs(
         stats["rooms"] += 1
         stats["nodes"] += len(new_nodes)
         stats["edges"] += len(new_edges)
+    stats["rooms_without_door_ids"] = no_door
     return stats

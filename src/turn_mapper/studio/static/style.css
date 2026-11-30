@@ -83,6 +83,9 @@ h3 { margin: 6px 0 8px; font-size: 12px; text-transform: uppercase; letter-spaci
 .props { margin-top: 10px; }
 .props .fld { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 6px; }
 .issue { border-left: 3px solid var(--warn); } .issue.err { border-left-color: var(--err); }
+.issue.door { border-left-color: #b03c96; }
+.issue .fixbar { display: flex; gap: 6px; margin-top: 6px; }
+.issue .fixbar button { flex: 1; }
 .issue code { font-size: 11px; color: var(--muted); }
 
 .status { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1px solid var(--line);
@@ -125,4 +128,7 @@ dialog h3 { text-transform: none; font-size: 15px; color: var(--ink); letter-spa
 #ov .meas { stroke: #ff2bd6; vector-effect: non-scaling-stroke; stroke-width: 2; }
 #ov .measpt { fill: #ff2bd6; }
 #ov .crop { fill: rgba(31,111,235,.08); stroke: var(--accent); stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; stroke-width: 2; }
-#ov .issuept { fill: none; stroke: var(--err); vector-effect: non-scaling-stroke; stroke-width: 2.5; }
+#ov .issuept { fill: rgba(255, 122, 0, .08); stroke: var(--sel); vector-effect: non-scaling-stroke; stroke-width: 3; pointer-events: none; animation: issuepulse .8s ease-in-out 3; }
+@keyframes issuepulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .15; } }
+#ov .edge.sel { stroke-width: 5; }
+#ov .door.sel { stroke-width: 7; }
