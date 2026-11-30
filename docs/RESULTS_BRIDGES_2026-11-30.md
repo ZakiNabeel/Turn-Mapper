@@ -10,9 +10,17 @@ the same day, and the run below replaces the one with the wrong unit), in straig
 
 The ends are still the drawing-edge estimate (`LINK_ENDPOINT_ESTIMATED`); check them in Studio.
 
-**C-block stairs:** about 25 steps of 6 in per storey, so the storey height is about 150 in = 3.8 m (a
-dog-leg stair with one landing, from the team's photos). The contract has no floor-height field, so this is
-recorded here and in the venue config for the positioning app (barometric floor change).
+**Storey heights from the stairs** (team, same day; each block's stair has about 25 steps per storey, a
+dog-leg with one landing):
+
+| Block | Steps × height | Storey height |
+|---|---|---|
+| A | 25 × 6.3 in = 157.5 in | 4.0 m |
+| B | 25 × 6 in = 150 in | 3.8 m |
+| C | 25 × 6 in = 150 in | 3.8 m |
+
+The contract has no floor-height field, so these are recorded here and in the venue config for the
+positioning app (barometric floor change: about 0.45 hPa per storey near the ground).
 
 Re-run: `turn-mapper run samples/private/fast_blocks.pdf --venue configs/venues/fast_isb.yaml --out runs/mf8`
 (all 14 floors, classical), compared with `runs/mf6` (2026-11-15, estimated lengths). Venue checks use
