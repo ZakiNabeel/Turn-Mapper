@@ -151,6 +151,10 @@ def create_app(root: str | Path) -> FastAPI:
     def scale(pid: str, fid: str, body: dict = Body(...)):
         return guard(st.set_scale, pid, fid, body.get("pairs", []))
 
+    @app.post("/api/projects/{pid}/floors/{fid}/repair")
+    def repair(pid: str, fid: str):
+        return guard(st.repair, pid, fid)
+
     @app.post("/api/projects/{pid}/floors/{fid}/wall_remove")
     def wall_remove(pid: str, fid: str, body: dict = Body(...)):
         return guard(st.remove_wall, pid, fid, body.get("a"), body.get("b"))

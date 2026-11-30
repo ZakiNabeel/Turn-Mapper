@@ -58,7 +58,12 @@ one is active; **Labels: OFF** means neither is available and rooms will be "Unl
    pairs as checks (residuals shown) → *Apply scale*. All geometry is rescaled; your edits are kept.
 6. **Check** tab: errors (block export), rooms without a door on the graph, and warnings; click one to jump to
    it (zoomed, selected, ringed), or press `.` / *Go to next error*; the chosen issue offers *Edit on map* and
-   *Delete*. Below them:
+   *Delete*. **Repair floor** (same tab) fixes what is tedious by hand: letter strokes read as walls inside
+   rooms you drew are removed (walls touching the room's outline stay), graph parts that routes cannot reach
+   are joined to the main graph by the shortest edge that stays in the walkable area, crosses no wall and
+   leaves a door across it (not along the wall), stray single nodes are deleted, and places still showing
+   their automatic name take the name you gave their room. Ctrl+Z undoes it. Renaming a room in the
+   inspector also renames its place (unless you renamed the place yourself). Below them:
    - **Floor links**: with two or more floors in a project, the floors of each building are first aligned by
      their wall drawings (shared building frame), then stairs, lifts and escalators on adjacent levels are paired
      by type and position (optimal matching, 8 m cap). A floor whose scale was only estimated is rescaled when

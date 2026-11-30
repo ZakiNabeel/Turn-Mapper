@@ -34,3 +34,6 @@ scratch/
 .coverage
 demo_inputs/
 studio_projects/
+
+# local backups of Studio projects (private FAST data)
+studio_backups/

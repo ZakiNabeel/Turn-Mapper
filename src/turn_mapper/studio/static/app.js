@@ -411,6 +411,9 @@ function renderChecks() {
   const nx = h("button", { className: "primary wide" }, "Go to next error  (key: .)");
   nx.disabled = !(v.errors.length || need); nx.onclick = nextIssue;
   $("#checkSummary").appendChild(nx);
+  const fix = h("button", { className: "wide", title: "Removes letters read as walls inside rooms you drew, joins graph parts that routes cannot reach, deletes stray single nodes, renames places after rooms you renamed" }, "Repair floor (join loose parts, clear letters in drawn rooms)");
+  fix.onclick = repairFloor;
+  $("#checkSummary").appendChild(fix);
   if (!all.length) ul.appendChild(h("li", { className: "empty" }, "No issues."));
   all.forEach((it, i) => {
     const kind = it.err ? " err" : it.code === "ROOM_NEEDS_DOOR" ? " door" : "";
@@ -551,7 +554,9 @@ function renderProps() {
       const f = inp.dataset.f;
       let v = inp.type === "checkbox" ? inp.checked : inp.value;
       if (v === "" && f !== "name") v = null;
+      const before = k === "room" ? roomTitle(x) : null;
       if (f === "transition" && !v) delete x.transition; else x[f] = v;
+      if (k === "room" && (f === "name" || f === "label")) renameRoomPlaces(x, before);
       touch(x); commit();
     };
   }
@@ -708,6 +713,32 @@ function deleteSelected() {
   if (k === "room") fd.rooms = fd.rooms.filter((r) => r.id !== x.id);
   if (k === "poi") fd.pois = fd.pois.filter((p) => p.id !== x.id);
   S.sel = null; commit();
+}
+// The name a room's place shows: "A-110 Kitchen" (label + name), or whichever of the two is set.
+function roomTitle(r) {
+  const lab = (r.label || "").trim(), nm = (r.name || "").trim();
+  return lab && nm && !nm.includes(lab) ? `${lab} ${nm}` : nm || lab;
+}
+// Renaming a room renames its places too, unless a place was given its own name by hand.
+function renameRoomPlaces(room, before) {
+  const now = roomTitle(room); if (!now) return;
+  for (const p of S.fd.pois) {
+    if (p.room_id !== room.id) continue;
+    const own = p.provenance && p.provenance.source !== "auto" && p.name !== before;
+    if (own) continue;
+    p.name = now; p.needs_review = false; touch(p);
+  }
+}
+async function repairFloor() {
+  await flushSave();
+  pushUndo();
+  const r = await task("Repairing floor", () => api(`${F()}/repair`, { method: "POST" }));
+  if (!r) { S.undo.pop(); return; }
+  S.fd = r.floor; S.rec = r.record; S.sel = null; renderPanels(); render();
+  const x = r.repair;
+  status(`Repaired: ${x.walls_removed} letter-walls removed (${x.wall_m} m), ${x.joined} part(s) joined, ${x.nodes_removed} stray node(s) removed` +
+    (x.places_renamed ? `, ${x.places_renamed} place(s) renamed after their room` : "") +
+    (x.parts_left ? `, ${x.parts_left} part(s) could not be joined (see Check)` : "") + ". Ctrl+Z undoes it.");
 }
 async function walkableOp(polyM, op) {
   await flushSave();

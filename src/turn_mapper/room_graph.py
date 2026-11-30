@@ -145,6 +145,36 @@ def _edge(eid: str, a: dict, b: dict) -> dict:
     }
 
 
+def _entry_node(rid: str, mine: list, poly, walls, wall_p):
+    """A node 0.5-1.2 m inside the room, straight in from one of its doors, that the door can reach
+    without crossing a wall outside its opening. Returns (node, (door node, door)) or None."""
+    body = prep(poly.buffer(-0.1))
+    for dn, d in mine:
+        dx, dy = d["b"][0] - d["a"][0], d["b"][1] - d["a"][1]
+        L = math.hypot(dx, dy) or 1.0
+        nx_, ny_ = -dy / L, dx / L
+        zone = door_zone(d)
+        for dist in (0.6, 0.9, 1.2, 0.4):
+            for sgn in (1, -1):
+                p = Point(dn["x"] + sgn * nx_ * dist, dn["y"] + sgn * ny_ * dist)
+                if not body.contains(p):
+                    continue
+                seg = LineString([(dn["x"], dn["y"]), (p.x, p.y)])
+                if wall_p is not None and seg.difference(zone).intersects(walls):
+                    continue
+                node = {
+                    "id": f"{ROOM_PREFIX}{rid}.1",
+                    "x": round(p.x, 3),
+                    "y": round(p.y, 3),
+                    "kind": "room",
+                    "door_id": None,
+                    "room_id": rid,
+                    "provenance": {"source": "auto", "confidence": 0.5},
+                }
+                return node, (dn, d)
+    return None
+
+
 def add_room_graphs(
     fd: dict,
     area_per_node_m2: float = 10.0,
@@ -263,9 +293,17 @@ def add_room_graphs(
                 linked += 1
                 break
         if not linked:
-            stats["rooms_without_door_node"] += 1
-            no_door.append(rid)
-            continue
+            # a wall inside the room (a drawn partition, a passage to the door) keeps every interior node
+            # from its door: put one node just inside the doorway instead, so the room can still be reached
+            entry = _entry_node(rid, mine, poly, walls, wall_p)
+            if entry is None:
+                stats["rooms_without_door_node"] += 1
+                no_door.append(rid)
+                continue
+            node, (dn, _d) = entry
+            eid += 1
+            new_nodes, new_edges = [node], [_edge(f"re{rid}.{eid}", dn, node)]
+            stats["rooms_entry_only"] = stats.get("rooms_entry_only", 0) + 1
         g["nodes"] += new_nodes
         g["edges"] += new_edges
         nodes.update({n["id"]: n for n in new_nodes})

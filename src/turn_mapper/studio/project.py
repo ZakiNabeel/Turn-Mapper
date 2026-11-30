@@ -52,6 +52,7 @@ from ..room_graph import add_room_graphs
 from ..route import VenueGraph, venue_checks
 from ..segment import estimate_levels
 from ..validate import route_lengths, validate_floor
+from .repair import clear_walls_inside_drawn_rooms, join_loose_parts, sync_place_names
 
 OUTSIDE, M_WALL, M_FLOOR = 0, 1, 2
 MASK_RGB = {OUTSIDE: (255, 255, 255), M_WALL: (40, 40, 40), M_FLOOR: (120, 190, 240)}
@@ -614,6 +615,31 @@ class Studio:
         return {**self.save_floor_json(pid, fid, fdict), "removed_m": removed}
 
     @_floor_op
+    def repair(self, pid: str, fid: str) -> dict:
+        """Check tab's Repair floor: remove letters read as walls inside drawn rooms, join graph parts
+        that routes cannot reach, drop stray single nodes, give places the names of their renamed rooms
+        (``studio.repair``); then save as usual."""
+        fdict = self.floor_json(pid, fid)
+        if fdict is None:
+            raise ValueError("run the floor first")
+        fdict = tidy_floor(fdict)
+        relink_hand_drawn_doors(fdict)
+        cw = clear_walls_inside_drawn_rooms(fdict)
+        jl = join_loose_parts(fdict)
+        names = sync_place_names(fdict)
+        fdict["_edited"] = bool(cw["walls"] or jl["joined"] or jl["removed"] or names)
+        out = self.save_floor_json(pid, fid, fdict)
+        rep = {
+            "walls_removed": cw["walls"],
+            "wall_m": cw["metres"],
+            "joined": len(jl["joined"]),
+            "nodes_removed": len(jl["removed"]),
+            "parts_left": len(jl["left"]),
+            "places_renamed": len(names),
+        }
+        return {**out, "repair": rep}
+
+    @_floor_op
     def revert(self, pid: str, fid: str) -> dict:
         auto = self.fdir(pid, fid) / "auto.json"
         return self.save_floor_json(pid, fid, read_json(auto))
@@ -1062,6 +1088,7 @@ def room_add(fd: dict, polygon: list[list[float]], label: str | None, category: 
         }
     )
     fd["rooms"] = keep
+    clear_walls_inside_drawn_rooms(fd)  # letters printed in the room were read as walls
     fd["_edited"] = True
     return fd
 

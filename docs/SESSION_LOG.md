@@ -330,3 +330,29 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   w51's court part); a court→hall edge that failed with EDGE_CROSSES_WALL now validates; graph parts
   5 → 4. Browser check (Playwright): X, two clicks, Add edge → "Saved. Floor is valid.", no console errors.
 - Test: test_studio_remove_wall_cuts_only_the_stretch_and_joins_both_sides. Suite 164 passed; ruff clean.
+
+## 2026-11-30 — FAST A and C blocks annotated: backup, export, repair
+
+- User finished annotating A and C in Studio (B partly). Backup on the laptop:
+  `studio_backups/FAST-campus-20261130T182545Z/` (25 MB, all JSON parse) with an as-annotated export
+  (`export-as-annotated/`: venue.json zip + .turnmap). `studio_backups/` added to .gitignore.
+- As annotated: 0 errors on all 14 floors; 376/400 random place-to-place routes found; C-F5 had 6 graph
+  parts (stairs wing behind a door linked on one side; C503 suite inside with no path) and 14 rooms whose
+  drawn door did not attach, C-F2 11.
+- Causes: (1) the big room letters (A-G) printed in the C-50x/C-20x offices were read as walls (3-4.6 m per
+  room) and blocked the room graph; (2) doors linked only to their room; (3) C-203C: the plan's wall between
+  the passage and the office; (4) places kept OCR names after the user renamed rooms (Studio never synced
+  them); (5) C-GF s19/s17 are stairwells, not rooms.
+- New `studio/repair.py` (+ Studio `repair`, `POST …/repair`, Check tab "Repair floor"):
+  `clear_walls_inside_drawn_rooms`, `join_loose_parts` (routing parts, validator rules, no edge along a wall
+  or along a door's own line beyond 1 m), `sync_place_names`. `room_add` clears letters in the new room.
+  Room graph: entry-node fallback (ADR-021 addendum). Editor: renaming a room renames its places.
+- Applied to A and C on a copy of the backup: letters removed C-F5 66 (30.2 m), C-F2 44 (20.3 m), A-F2 1;
+  joins: C-F5 8, C-B1 2, A-GF 1, A-F2 1, C-F1 1; stray nodes removed 4; places renamed 15 (rooms the user
+  named) + 13 corrections read from the plan (C506/C507/C508, C-F2 washrooms, CALL Lab 3, Elevator, merged
+  111-F / 111E and A-111C / A-111B, A-308, C-F5 Ladies Room); C-GF s19/s17 → stairs_or_lift.
+- Result: every A and C floor one routing part, 0 errors; rooms needing a door 0 except C-GF s13 (Ladies'
+  Washroom: no door visible on the plan — user to decide); 400/400 random routes; validate PASSED;
+  25 links, 182/182 floor pairs, cross-floor 100/100 (49 step-free). C-503E/F had no route before.
+- Left for the user: C-GF s13 door; C-F5 s29 (plan: Mens' Washroom) named "C-514" by the user; B block.
+- Tests: tests/test_studio_repair.py (4). Suite 168 passed; ruff clean.
