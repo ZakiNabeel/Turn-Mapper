@@ -59,7 +59,10 @@ scale_evidence:
 #   C's drawing is turned 90 degrees: its north end (towards B) is the drawing's right edge.
 multifloor:
   connections:
-    # length_m measured on site 2026-11-30 (team, laser, feet, in straight stretches): A-B 187 + 64 = 251 ft;
-    # B-C 147 + 190 + 157 + 177 + 170 = 841 ft. Ends are still the drawing-edge estimate.
-    - {from: "A@right", to: "B@right", type: walkway, levels: [0, 1, 2], length_m: 76.5}
-    - {from: "B@bottom", to: "C@right", type: walkway, levels: [1, 2], length_m: 256.3}
+    # length_m measured on site 2026-11-30 (team, laser, INCHES, in straight stretches; first recorded as feet
+    # by mistake, corrected the same day): A-B 187 + 64 = 251 in = 6.38 m; B-C 147 + 190 + 157 + 177 + 170 =
+    # 841 in = 21.36 m. Ends are still the drawing-edge estimate.
+    # C-block stairs (same day): about 25 steps of 6 in per storey -> storey height about 150 in = 3.8 m
+    # (not in the contract; noted for barometric floor detection in the positioning app).
+    - {from: "A@right", to: "B@right", type: walkway, levels: [0, 1, 2], length_m: 6.38}
+    - {from: "B@bottom", to: "C@right", type: walkway, levels: [1, 2], length_m: 21.36}

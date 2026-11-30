@@ -229,8 +229,10 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
 
 ## 2026-11-30: measured bridge lengths
 
-- Team measured the A–B (251 ft) and B–C (841 ft) bridges; added as `length_m` in fast_isb.yaml. Re-run `runs/mf7`:
-  14/14 valid, 182/182 pairs, 200/200 routes, 86 step-free (unchanged); A-F1 Conference Hall → C-F2 C209 now
-  604 m / 8.0 min (was 271 m / 3.7 min). docs/RESULTS_BRIDGES_2026-11-30.md.
+- Team measured the A–B (251 in) and B–C (841 in) bridges (first sent as feet; corrected to inches the same day);
+  `length_m` 6.38 / 21.36 in fast_isb.yaml. Re-run `runs/mf8`: 14/14 valid, 182/182 pairs, 200/200 routes,
+  86 step-free (unchanged); A-F1 Conference Hall → C-F2 C209 299 m / 4.1 min. C stairs: ~25 × 6 in → storey
+  ≈ 3.8 m. docs/RESULTS_BRIDGES_2026-11-30.md.
+- scripts/studio_from_venue.py: whole venue into one Studio project (copied to the laptop as FAST-campus).
 - Report doc: proposal-defence comments (14 Sep email) added verbatim to Form 10 rows PA-02 / PA-02b and §3.1.
 - Still open: bridge end points and C-GF lift stop (Studio); mid-evaluation feedback text; C-block check distances.
