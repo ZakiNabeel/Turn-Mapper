@@ -59,5 +59,7 @@ scale_evidence:
 #   C's drawing is turned 90 degrees: its north end (towards B) is the drawing's right edge.
 multifloor:
   connections:
-    - {from: "A@right", to: "B@right", type: walkway, levels: [0, 1, 2]}
-    - {from: "B@bottom", to: "C@right", type: walkway, levels: [1, 2]}
+    # length_m measured on site 2026-11-30 (team, laser, feet, in straight stretches): A-B 187 + 64 = 251 ft;
+    # B-C 147 + 190 + 157 + 177 + 170 = 841 ft. Ends are still the drawing-edge estimate.
+    - {from: "A@right", to: "B@right", type: walkway, levels: [0, 1, 2], length_m: 76.5}
+    - {from: "B@bottom", to: "C@right", type: walkway, levels: [1, 2], length_m: 256.3}
