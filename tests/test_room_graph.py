@@ -170,3 +170,42 @@ def test_hand_drawn_door_link_is_valid(converted):
     assert all(e["type"] != "corridor" for e in fd["graph"]["edges"] if dn["id"] in (e["from"], e["to"]))
     errs, _ = validate_floor(fd)
     assert not errs
+
+
+def test_hand_drawn_door_behind_a_thick_wall_gets_an_entry_link(converted):
+    """A door drawn on the room-side face of a thick wall: its link is moved or given an entry node."""
+    from shapely.geometry import Point
+
+    from turn_mapper.studio.project import relink_hand_drawn_doors, tidy_floor
+
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    auto_door = next(d for d in fd["doors"] if any(n.get("door_id") == d["id"] for n in fd["graph"]["nodes"]))
+    a, b = Point(auto_door["a"]), Point(auto_door["b"])
+    mid = Point((a.x + b.x) / 2, (a.y + b.y) / 2)
+    # far corridor node: the hand-drawn link goes to a node 3+ m away, around the corner
+    far = max(
+        (n for n in fd["graph"]["nodes"] if n["kind"] in ("corridor", "junction")),
+        key=lambda n: mid.distance(Point(n["x"], n["y"])),
+    )
+    fd["doors"].append({"id": "md1", "a": auto_door["a"], "b": auto_door["b"], "room_id": None})
+    fd["graph"]["nodes"].append(
+        {
+            "id": "m1",
+            "x": mid.x,
+            "y": mid.y,
+            "kind": "door",
+            "door_id": "md1",
+            "provenance": {"source": "manual"},
+        }
+    )
+    fd["graph"]["edges"].append(
+        {"id": "me1", "from": "m1", "to": far["id"], "length_m": 0.0, "type": "corridor"}
+        | {"bidirectional": True, "accessible": None, "provenance": {"source": "manual"}}
+    )
+    fd = tidy_floor(fd)
+    assert relink_hand_drawn_doors(fd) == 1
+    e = next(e for e in fd["graph"]["edges"] if e["id"] == "me1")
+    assert e["type"] == "door" and far["id"] not in (e["from"], e["to"])
+    errs, _ = validate_floor(fd)
+    assert not [x for x in errs if x.ref == "me1"]

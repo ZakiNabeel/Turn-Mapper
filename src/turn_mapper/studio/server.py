@@ -94,7 +94,11 @@ def create_app(root: str | Path) -> FastAPI:
     @app.get("/api/projects/{pid}/floors/{fid}")
     def get_floor(pid: str, fid: str):
         rec = guard(st.floor, pid, fid)
-        return {"record": rec, "floor": st.floor_json(pid, fid)}
+        fd = st.floor_json(pid, fid)
+        if fd and not fd.get("validation", {}).get("passed", True):
+            # re-check a failing floor with the current checker (rules may have been fixed since it was saved)
+            return guard(st.save_floor_json, pid, fid, fd)
+        return {"record": rec, "floor": fd}
 
     @app.patch("/api/projects/{pid}/floors/{fid}")
     def patch_floor(pid: str, fid: str, body: dict = Body(...)):

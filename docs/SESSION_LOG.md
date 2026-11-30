@@ -249,3 +249,8 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   in the wall gap, outside walkable); tidy turns old corridor-typed door links into door edges and gives hand-drawn
   doors their nearest room. (2) Re-running a floor keeps a trusted venue scale (measured / transferred /
   calibrated / two-point) by rescaling the new map instead of falling back to the door-width estimate.
+- Studio: hand-drawn door links that leave the corridor are moved to the nearest corridor node the door can see,
+  or get an entry node just inside the corridor (`relink_hand_drawn_doors`); door opening allowance 0.7 m
+  (`validate.DOOR_ZONE_M`, walls on FAST are ~0.54 m thick); a floor that failed validation is re-checked with
+  the current rules when it is opened. Laptop A-GF: the user re-ran it (estimate 0.027 m/px) and then set a
+  two-point scale (0.0569 m/px), which is kept.

@@ -383,6 +383,7 @@ class Studio:
     def save_floor_json(self, pid: str, fid: str, fdict: dict) -> dict:
         """Tidy an edited floor (drop dangling references, recompute edge lengths), validate and save."""
         fdict = tidy_floor(fdict)
+        relink_hand_drawn_doors(fdict)
         # room nodes are derived from the rooms and doors: rebuilt on every save (ADR-021)
         room_stats = add_room_graphs(fdict)
         errs, warns = validate_floor(fdict)
@@ -722,6 +723,108 @@ def keep_trusted_scale(new: dict, prev: dict | None) -> dict:
         w for w in out["validation"].get("warnings", []) if not w["code"].startswith("SCALE_")
     ]
     return out
+
+
+def relink_hand_drawn_doors(fd: dict) -> int:
+    """A door added in Studio is linked to the nearest graph node, which may sit behind a wall or across a
+    corner. If that link leaves the walkable area (plus the door's own opening), move it to the nearest
+    corridor node the door can reach in a straight line; if there is none, add an entry node just inside the
+    corridor in front of the door and link door -> entry -> nearest visible corridor node. Returns the number
+    of links fixed."""
+    from shapely.geometry import LineString, Point
+    from shapely.ops import nearest_points, unary_union
+
+    from ..validate import DOOR_ZONE_M, walkable_geom
+
+    nodes = {n["id"]: n for n in fd["graph"]["nodes"]}
+    doors = {d["id"]: d for d in fd["doors"]}
+    walk0 = walkable_geom(fd)
+    walk = walk0.buffer(0.04)
+    walls = [
+        LineString([w["a"], w["b"]]).buffer(max(w.get("thickness_m", 0.1), 0.02) * 0.35) for w in fd["walls"]
+    ]
+    wall_u = unary_union(walls) if walls else None
+    corridor = [n for n in nodes.values() if n.get("kind") in ("corridor", "junction")]
+
+    def clear(seg, area, zone=None) -> bool:
+        if not area.contains(seg):
+            return False
+        rest = seg.difference(zone) if zone is not None else seg
+        return wall_u is None or rest.is_empty or not wall_u.intersects(rest)
+
+    def nearest_visible(x, y, area, zone=None, max_m=8.0):
+        for n in sorted(corridor, key=lambda n: (n["x"] - x) ** 2 + (n["y"] - y) ** 2)[:40]:
+            if ((n["x"] - x) ** 2 + (n["y"] - y) ** 2) ** 0.5 > max_m:
+                return None
+            if clear(LineString([(x, y), (n["x"], n["y"])]), area, zone):
+                return n
+        return None
+
+    def dist(a, b):
+        return round(((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2) ** 0.5, 3)
+
+    fixed = 0
+    for e in list(fd["graph"]["edges"]):
+        if (e.get("provenance") or {}).get("source") != "manual" or e.get("type") not in ("door", "corridor"):
+            continue
+        ends = [nodes.get(e["from"]), nodes.get(e["to"])]
+        dn = next((n for n in ends if n and n.get("kind") == "door" and n.get("door_id") in doors), None)
+        other = next((n for n in ends if n and n is not dn), None)
+        if dn is None or other is None or other.get("kind") in ("room", "door"):
+            continue
+        d = doors[dn["door_id"]]
+        zone = LineString([d["a"], d["b"]]).buffer(DOOR_ZONE_M)
+        area = walk.union(zone)
+        if clear(LineString([(dn["x"], dn["y"]), (other["x"], other["y"])]), area, zone):
+            continue
+        target = nearest_visible(dn["x"], dn["y"], area, zone)
+        if target is None and not walk0.is_empty:
+            # entry node just inside the corridor, in front of the door
+            p_in = nearest_points(walk0, Point(dn["x"], dn["y"]))[0]
+            vx, vy = p_in.x - dn["x"], p_in.y - dn["y"]
+            norm = (vx * vx + vy * vy) ** 0.5 or 1.0
+            entry = {"x": round(p_in.x + vx / norm * 0.15, 3), "y": round(p_in.y + vy / norm * 0.15, 3)}
+            if not clear(LineString([(dn["x"], dn["y"]), (entry["x"], entry["y"])]), area, zone):
+                continue
+            hub = nearest_visible(entry["x"], entry["y"], walk)
+            if hub is None:
+                continue
+            i = 1
+            while f"m{i}" in nodes:
+                i += 1
+            entry.update(
+                {"id": f"m{i}", "kind": "junction", "door_id": None, "provenance": {"source": "manual"}}
+            )
+            fd["graph"]["nodes"].append(entry)
+            nodes[entry["id"]] = entry
+            corridor.append(entry)
+            j = 1
+            ids = {x["id"] for x in fd["graph"]["edges"]}
+            while f"me{j}" in ids:
+                j += 1
+            fd["graph"]["edges"].append(
+                {
+                    "id": f"me{j}",
+                    "from": entry["id"],
+                    "to": hub["id"],
+                    "length_m": dist(entry, hub),
+                    "type": "corridor",
+                    "bidirectional": True,
+                    "accessible": None,
+                    "provenance": {"source": "manual"},
+                }
+            )
+            target = entry
+        if target is None:
+            continue
+        if e["from"] == other["id"]:
+            e["from"] = target["id"]
+        else:
+            e["to"] = target["id"]
+        e["type"] = "door"
+        e["length_m"] = dist(dn, target)
+        fixed += 1
+    return fixed
 
 
 def _assign_door_rooms(fd: dict) -> None:

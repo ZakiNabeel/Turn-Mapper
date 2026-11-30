@@ -117,11 +117,14 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
     return errors, warnings
 
 
+DOOR_ZONE_M = 0.7  # around a door segment: an edge from that door's node may cross the wall gap here
+
+
 def _in_door_opening(a, b, seg, walk, door_of, tol) -> bool:
     """An edge from a door node may cross that door's opening (a door drawn by hand sits in the wall gap,
     just outside the walkable area)."""
     zones = [
-        LineString([d["a"], d["b"]]).buffer(0.35)
+        LineString([d["a"], d["b"]]).buffer(DOOR_ZONE_M)
         for n in (a, b)
         if n.get("kind") == "door" and (d := door_of.get(n.get("door_id") or "")) is not None
     ]
@@ -143,7 +146,7 @@ def _room_edge_error(a, b, seg, room_poly, door_of, walk, wall_geom, tol) -> tup
         d = door_of.get(other[0].get("door_id") or "")
         if other[0].get("kind") != "door" or d is None:
             return ("ROOM_EDGE_BAD_ENDS", "a room edge leaves the room only through a door node")
-        zone = LineString([d["a"], d["b"]]).buffer(0.35)
+        zone = LineString([d["a"], d["b"]]).buffer(DOOR_ZONE_M)
         area = area.union(zone).union(walk.buffer(tol))
     if not area.contains(seg):
         return ("EDGE_OUTSIDE_ROOM", "room edge leaves its room")

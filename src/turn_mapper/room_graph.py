@@ -39,7 +39,7 @@ def wall_union(fd: dict):
     return unary_union(walls) if walls else None
 
 
-def door_zone(door: dict, radius: float = 0.35):
+def door_zone(door: dict, radius: float = 0.7):
     """The door opening and a little around it: a door link may pass the wall line only here."""
     return LineString([door["a"], door["b"]]).buffer(radius)
 
