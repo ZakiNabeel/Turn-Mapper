@@ -332,10 +332,12 @@ class Studio:
                 levels=estimate_levels(gray),
                 method="corrected",
             )
+        prev = self.floor_json(pid, fid)
         t0 = time.perf_counter()
         fr = process_floor(spec, cfg, rec["segmenter"], seg_override=override)
         fdict = floor_to_dict(fr)
         fdict["image"]["file"] = "floorplan.png"
+        fdict = keep_trusted_scale(fdict, prev)
         source = "corrected" if from_masks else "auto"
         if from_masks:
             for key in ("walkable",):
@@ -355,6 +357,8 @@ class Studio:
             "timings": {k: round(v, 2) for k, v in fr.timings.items() if not k.startswith("_")},
         }
         rec["auto_warnings"] = [w.to_dict() for w in fr.warnings]
+        if fdict["transform"]["scale_source"] != fr.scale_source:  # kept the venue's scale
+            rec["auto_warnings"] = [w for w in rec["auto_warnings"] if not w["code"].startswith("SCALE_")]
         self._put_floor(pid, rec)
         return self.save_floor_json(pid, fid, fdict)
 
@@ -685,6 +689,57 @@ class Studio:
 
 
 # ---------------- helpers (pure functions, unit-tested) ----------------
+TRUSTED_SCALES = {
+    "measured_room_size",
+    "operator_two_point",
+    "cad_units",
+    "scale_bar",
+    "ocr_dimension",
+    "footprint_transfer",
+    "door_width_calibrated",
+}
+
+
+def keep_trusted_scale(new: dict, prev: dict | None) -> dict:
+    """Re-running a floor in Studio does not know the venue's measured scale (site room sizes, a measured
+    floor of the same building, the venue's calibrated door width). If the floor had such a scale and the
+    new run only estimated one, rescale the new map to the old scale instead of losing it."""
+    if not prev:
+        return new
+    pt, nt = prev.get("transform", {}), new.get("transform", {})
+    if pt.get("scale_source") not in TRUSTED_SCALES or nt.get("scale_source") in TRUSTED_SCALES:
+        return new
+    s_old, s_new = float(pt["scale_m_per_px"]), float(nt["scale_m_per_px"])
+    if s_old <= 0 or s_new <= 0:
+        return new
+    out = rescale_floor(new, s_old / s_new)
+    for k in ("px_to_m", "scale_m_per_px", "scale_source", "scale_evidence"):
+        if k in pt:
+            out["transform"][k] = pt[k]
+    if prev.get("building_frame"):
+        out["building_frame"] = prev["building_frame"]
+    out["validation"]["warnings"] = [
+        w for w in out["validation"].get("warnings", []) if not w["code"].startswith("SCALE_")
+    ]
+    return out
+
+
+def _assign_door_rooms(fd: dict) -> None:
+    """A door drawn by hand has no room yet: give it the room whose outline is nearest (within 0.5 m)."""
+    from shapely.geometry import Point, Polygon
+
+    polys = [
+        (r["id"], Polygon(r["polygon"]).buffer(0)) for r in fd["rooms"] if len(r.get("polygon") or []) >= 3
+    ]
+    for d in fd["doors"]:
+        if d.get("room_id") or not polys:
+            continue
+        mid = Point((d["a"][0] + d["b"][0]) / 2, (d["a"][1] + d["b"][1]) / 2)
+        rid, poly = min(polys, key=lambda rp: rp[1].distance(mid))
+        if poly.distance(mid) <= 0.5:
+            d["room_id"] = rid
+
+
 def tidy_floor(fd: dict) -> dict:
     fd = json.loads(json.dumps(fd))
     nodes = {n["id"]: n for n in fd["graph"]["nodes"]}
@@ -700,6 +755,13 @@ def tidy_floor(fd: dict) -> dict:
         )
         edges.append(e)
     fd["graph"]["edges"] = edges
+    for e in edges:  # the link from a door node to the corridor passes the door opening: a door edge
+        if e.get("type") == "corridor" and "door" in (
+            nodes[e["from"]].get("kind"),
+            nodes[e["to"]].get("kind"),
+        ):
+            e["type"] = "door"
+    _assign_door_rooms(fd)
     door_ids = {d["id"] for d in fd["doors"]}
     for n in fd["graph"]["nodes"]:
         if n.get("door_id") and n["door_id"] not in door_ids:

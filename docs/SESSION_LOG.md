@@ -244,3 +244,8 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   FAST `runs/mf9`: 14/14 valid, 182/182 pairs, 200/200 routes (86 step-free); 192 of 344 rooms have room nodes
   (1150 nodes, 2039 edges); the rest have no door on the graph yet (fixed by annotation in Studio).
 
+- Studio fixes after first annotation: (1) Add door links the new door node to the corridor (never a room node)
+  with a `door` edge, and the validator lets an edge from a door node use that door's opening (hand-drawn doors sit
+  in the wall gap, outside walkable); tidy turns old corridor-typed door links into door edges and gives hand-drawn
+  doors their nearest room. (2) Re-running a floor keeps a trusted venue scale (measured / transferred /
+  calibrated / two-point) by rescaling the new map instead of falling back to the door-width estimate.

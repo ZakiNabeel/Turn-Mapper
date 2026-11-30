@@ -551,9 +551,12 @@ async function saveFloor() {
     status(S.fd.validation.passed ? "Saved. Floor is valid." : `Saved. ${S.fd.validation.errors.length} error(s) block export (see Check).`);
   } catch (e) { status("Save failed: " + e.message); }
 }
-function nearestNode(m, maxM = Infinity) {
+function nearestNode(m, maxM = Infinity, skipRoom = false) {
   let best = null, bd = maxM;
-  for (const n of S.fd.graph.nodes) { const d = Math.hypot(n.x - m[0], n.y - m[1]); if (d < bd) { bd = d; best = n; } }
+  for (const n of S.fd.graph.nodes) {
+    if (skipRoom && (n.kind === "room" || n.kind === "door")) continue;
+    const d = Math.hypot(n.x - m[0], n.y - m[1]); if (d < bd) { bd = d; best = n; }
+  }
   return best;
 }
 function addNode(m, kind = "junction", extra = {}) {
@@ -650,11 +653,11 @@ vp.addEventListener("mousedown", (e) => {
         const d = { id: uid("md", S.fd.doors), a: a.map((v) => +v.toFixed(3)), b: b.map((v) => +v.toFixed(3)), room_id: null, provenance: { source: "manual", confidence: 1 } };
         S.fd.doors.push(d);
         const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const near = nearestNode(mid, 4);
+        const near = nearestNode(mid, 4, true);
         const dn = addNode(mid, "door", { door_id: d.id });
-        if (near) addEdge(dn, near);
+        if (near) { const e = addEdge(dn, near); if (e) e.type = "door"; }
         S.draft = []; S.sel = { kind: "node", id: dn.id }; commit();
-        status(near ? `Door added and linked to ${near.id}. Use Add edge to link the room side.` : "Door added. Link its node with Add edge.");
+        status(near ? `Door added and linked to the corridor (${near.id}). The room's inside nodes appear when it saves.` : "Door added, but no corridor node within 4 m: link its node to the corridor with Add edge.");
       } else render();
       break;
     case "poi": {

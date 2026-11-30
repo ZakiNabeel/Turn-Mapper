@@ -134,3 +134,39 @@ def test_positioning_export_keeps_one_door_link_per_room(converted):
             links.setdefault(rid, 0)
             links[rid] += _id(fid, e["id"]) in exported
     assert links and all(v == 1 for v in links.values())
+
+
+def test_studio_rerun_keeps_a_trusted_scale(converted):
+    from turn_mapper.studio.project import keep_trusted_scale
+
+    _, _, _, fd = _floor(converted)
+    prev = json.loads(json.dumps(fd))
+    prev["transform"].update({"scale_source": "measured_room_size", "scale_m_per_px": 0.06})
+    new = json.loads(json.dumps(fd))
+    s_new = new["transform"]["scale_m_per_px"]
+    new["transform"]["scale_source"] = "door_width_prior"
+    out = keep_trusted_scale(new, prev)
+    assert out["transform"]["scale_source"] == "measured_room_size"
+    assert abs(out["transform"]["scale_m_per_px"] - 0.06) < 1e-9
+    k = 0.06 / s_new
+    n0, n1 = new["graph"]["nodes"][0], out["graph"]["nodes"][0]
+    assert abs(n1["x"] - n0["x"] * k) < 0.01
+    # an untrusted old scale is not kept
+    prev["transform"]["scale_source"] = "door_width_prior"
+    assert keep_trusted_scale(new, prev)["transform"]["scale_m_per_px"] == s_new
+
+
+def test_hand_drawn_door_link_is_valid(converted):
+    """Studio's Add door: a door node in the wall gap, linked to the corridor; tidy makes it a door edge."""
+    from turn_mapper.studio.project import tidy_floor
+
+    _, _, _, fd = _floor(converted)
+    fd = json.loads(json.dumps(fd))
+    dn = next(n for n in fd["graph"]["nodes"] if n["kind"] == "door")
+    for e in fd["graph"]["edges"]:
+        if dn["id"] in (e["from"], e["to"]) and e["type"] == "door":
+            e["type"] = "corridor"  # what Studio wrote before
+    fd = tidy_floor(fd)
+    assert all(e["type"] != "corridor" for e in fd["graph"]["edges"] if dn["id"] in (e["from"], e["to"]))
+    errs, _ = validate_floor(fd)
+    assert not errs

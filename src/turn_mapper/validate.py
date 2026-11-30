@@ -83,7 +83,7 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
             err = _room_edge_error(a, b, seg, room_poly, door_of, walk, wall_geom, inside_tol_m)
             if err:
                 errors.append(Issue(err[0], err[1], e["id"]))
-        elif not region.contains(seg):
+        elif not region.contains(seg) and not _in_door_opening(a, b, seg, walk, door_of, inside_tol_m):
             errors.append(Issue("EDGE_OUTSIDE_WALKABLE", "edge leaves the walkable area", e["id"]))
         elif wall_u is not None and e["type"] != "door" and wall_u.intersects(seg):
             errors.append(Issue("EDGE_CROSSES_WALL", "edge intersects a wall", e["id"]))
@@ -115,6 +115,17 @@ def validate_floor(fd: dict, inside_tol_m: float = 0.05) -> tuple[list[Issue], l
     if not fd["graph"]["edges"]:
         errors.append(Issue("GRAPH_EMPTY", "no graph edges"))
     return errors, warnings
+
+
+def _in_door_opening(a, b, seg, walk, door_of, tol) -> bool:
+    """An edge from a door node may cross that door's opening (a door drawn by hand sits in the wall gap,
+    just outside the walkable area)."""
+    zones = [
+        LineString([d["a"], d["b"]]).buffer(0.35)
+        for n in (a, b)
+        if n.get("kind") == "door" and (d := door_of.get(n.get("door_id") or "")) is not None
+    ]
+    return bool(zones) and walk.buffer(tol).union(unary_union(zones)).contains(seg)
 
 
 def _room_edge_error(a, b, seg, room_poly, door_of, walk, wall_geom, tol) -> tuple[str, str] | None:
