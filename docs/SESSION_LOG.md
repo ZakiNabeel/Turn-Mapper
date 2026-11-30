@@ -316,3 +316,17 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   a time (edits meanwhile ask for one more), and a queued save with no new edits is skipped.
 - Browser check on the FAST copy: 6 edits 250 ms apart → 1 PUT, 1 links call, "Saved" 1.1 s after the
   last edit (0.5 s of it is the autosave delay). Tests 163 passed; ruff clean.
+
+## 2026-11-30 — Studio: Remove wall tool (C-B1 badminton court)
+
+- User: the C-B1 badminton court is open to the hall and marked walkable, but edges into it fail with
+  "edge intersects a wall". On the laptop's C-B1: wall `w50` (y ≈ 25.9 m, x 29.2–42.7) and part of
+  `w51` run along the court's top; the court's graph was a separate part.
+- `wall_remove(fd, a, b)` (+ `Studio.remove_wall`, `POST …/wall_remove`, tool `X` "Remove wall"): walls
+  within 0.6 m of the clicked line and within 25° of its direction are cut back to exactly that stretch
+  (flat-ended strip, so pieces outside it stay); crossing walls are kept unless wholly inside the strip;
+  the strip is added to the walkable area. The tool turns the walls layer on.
+- On a copy of the laptop's C-B1, clicks at (29.6, 25.75) and (45.8, 26.2) removed 16.2 m (w50 and
+  w51's court part); a court→hall edge that failed with EDGE_CROSSES_WALL now validates; graph parts
+  5 → 4. Browser check (Playwright): X, two clicks, Add edge → "Saved. Floor is valid.", no console errors.
+- Test: test_studio_remove_wall_cuts_only_the_stretch_and_joins_both_sides. Suite 164 passed; ruff clean.

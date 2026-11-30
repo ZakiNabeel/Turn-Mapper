@@ -517,7 +517,7 @@ function selected() {
 }
 function renderProps() {
   const box = $("#props"); const x = selected();
-  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable, R room. Press . to go to the next error.</p>'; return; }
+  if (!x) { box.innerHTML = '<p class="note">Select something on the map to edit it. Tools: S select, N node, E edge, D door, P place, V not walkable, W walkable, R room, X remove wall. Press . to go to the next error.</p>'; return; }
   const k = S.sel.kind;
   let html = `<div class="label">${k} <code>${esc(x.id)}</code> <span class="badge">${esc(x.provenance ? x.provenance.source : "")}</span></div>`;
   if (k === "room") {
@@ -619,7 +619,7 @@ function render() {
     }
   }
   // drafts (polygons, door, crop, measurements)
-  if (S.draft.length && ["void", "walk", "room", "door", "crop"].includes(S.tool)) {
+  if (S.draft.length && ["void", "walk", "room", "door", "crop", "wallcut"].includes(S.tool)) {
     if (S.tool === "crop" && S.draft.length === 2) {
       const [a, b] = S.draft; el("rect", { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]), class: "crop" }, svg);
     } else el("polyline", { points: S.draft.map((p) => p.join(",")).join(" "), class: "draft" }, svg);
@@ -721,6 +721,16 @@ function finishDraft() {
   if (S.tool === "room" && S.draft.length >= 3) roomOp(S.draft.map((p) => [p[0] * s, p[1] * s]));
   S.draft = []; render();
 }
+// Remove wall: the stretch between two clicks goes, and the strip along it becomes walkable.
+async function wallCut(a, b) {
+  await flushSave();
+  pushUndo();
+  const r = await task("Removing wall", () => api(`${F()}/wall_remove`, { method: "POST", json: { a, b } }));
+  if (r) {
+    S.fd = r.floor; S.rec = r.record; S.sel = null; renderPanels(); render();
+    status(`Removed ${r.removed_m} m of wall; the strip along it is walkable now. Connect both sides with Add edge.`);
+  } else S.undo.pop();
+}
 async function roomOp(polyM) {
   const label = prompt("Room name or number (e.g. A-114A). Leave empty if it has none:", "");
   if (label === null) return;
@@ -808,6 +818,11 @@ vp.addEventListener("mousedown", (e) => {
       const pp = { id: uid("p", S.fd.pois), name, label: null, node_id: hit.id, room_id: null, category: null, needs_review: false, provenance: { source: "manual" } };
       S.fd.pois.push(pp); S.sel = { kind: "poi", id: pp.id }; commit(); break;
     }
+    case "wallcut":
+      S.draft.push(p);
+      if (S.draft.length === 2) { const pts = S.draft.map((q) => [q[0] * sc(), q[1] * sc()]); S.draft = []; wallCut(pts[0], pts[1]); }
+      else { render(); status("Now click the other end of the stretch of wall to remove."); }
+      break;
     case "void": case "walk": case "room":
       if (S.draft.length >= 3 && dist(p, S.draft[0]) < 10 / S.view.k) { finishDraft(); break; }
       S.draft.push(p); render(); status("Click points; click the first point (or press Enter) to finish, Esc to cancel."); break;
@@ -853,7 +868,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { S.draft = []; render(); return; }
   if (e.key === "Enter") { finishDraft(); return; }
   if (e.key === ".") { nextIssue(); return; }
-  const map = { s: "select", n: "node", e: "edge", d: "door", p: "poi", v: "void", w: "walk", r: "room" };
+  const map = { s: "select", n: "node", e: "edge", d: "door", p: "poi", v: "void", w: "walk", r: "room", x: "wallcut" };
   if (S.tab === "map" && map[e.key.toLowerCase()]) setTool(map[e.key.toLowerCase()]);
 });
 function undo() { const last = S.undo.pop(); if (!last) { status("Nothing to undo."); return; } S.fd = JSON.parse(last); S.sel = null; commit(); }
@@ -869,9 +884,11 @@ function setTool(tool, btn) {
     edge: "Click a node, then another node.", door: "Click the two ends of the door opening.", poi: "Click a graph node to name a place there.",
     void: "Draw a polygon around an area that cannot be walked (void, shaft, blocked).", walk: "Draw a polygon of walkable area to add (rooms it covers become corridor).",
     room: "Click the room's corners; click the first point (or press Enter) to finish, then type its name.",
+    wallcut: "Click the two ends of the stretch of wall to remove (walls are shown in purple). Walls crossing it stay.",
     measure: "Click two points with a known real distance.", select: "Click to select; drag nodes to move; Delete removes." };
   $("#hint").hidden = !S.tool; $("#hint").textContent = hints[S.tool] || "";
   if (S.tool === "paint" && !S.maskLoaded) loadMasks();
+  if (S.tool === "wallcut" && !S.layers.walls) { S.layers.walls = true; const c = $('#layers input[data-layer="walls"]'); if (c) c.checked = true; }
   render();
 }
 $$("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool, b)));

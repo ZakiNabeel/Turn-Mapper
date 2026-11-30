@@ -604,6 +604,16 @@ class Studio:
         return self.save_floor_json(pid, fid, walkable_edit(fdict, polygon, op))
 
     @_floor_op
+    def remove_wall(self, pid: str, fid: str, a: list[float], b: list[float]) -> dict:
+        """Remove the stretch of wall between two points (metres) and make it walkable (``wall_remove``)."""
+        fdict = self.floor_json(pid, fid)
+        if fdict is None:
+            raise ValueError("run the floor first")
+        fdict = wall_remove(fdict, a, b)
+        removed = fdict.pop("_wall_removed_m")
+        return {**self.save_floor_json(pid, fid, fdict), "removed_m": removed}
+
+    @_floor_op
     def revert(self, pid: str, fid: str) -> dict:
         auto = self.fdir(pid, fid) / "auto.json"
         return self.save_floor_json(pid, fid, read_json(auto))
@@ -1144,6 +1154,66 @@ def walkable_edit(fd: dict, polygon: list[list[float]], op: str) -> dict:
             r for r in fd["rooms"] if not poly.buffer(0.05).contains(Polygon(r["polygon"]).buffer(0))
         ]
     fd["_edited"] = True
+    return fd
+
+
+WALL_CUT_HALF_WIDTH_M = 0.6  # how far from the clicked line a wall may be and still be cut
+WALL_CUT_MAX_ANGLE_DEG = 25.0  # walls at a larger angle to the line are crossing walls: kept
+
+
+def wall_remove(fd: dict, a: list[float], b: list[float], half_width: float = WALL_CUT_HALF_WIDTH_M) -> dict:
+    """Remove the stretch of wall between two points (metres) and join the two sides.
+
+    Studio's Remove wall tool: the person clicks the two ends of a stretch of wall that is not really there
+    (a plan line, a railing, an open side of a hall). Walls running along the line within ``half_width`` are
+    cut back to exactly that stretch (pieces outside it stay); walls crossing it at a steeper angle are
+    kept, unless they lie wholly inside the strip. The strip itself becomes walkable, so edges can cross.
+    Returns the floor with ``_wall_removed_m`` set to the length of wall taken out."""
+    import math
+
+    from shapely.geometry import LineString
+
+    fd = json.loads(json.dumps(fd))
+    cut = LineString([a, b])
+    if cut.length < 0.2:
+        raise ValueError("click two points at least 20 cm apart along the wall")
+    strip = cut.buffer(half_width, cap_style="flat")
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    removed = 0.0
+    walls, n = [], 0
+    for w in fd["walls"]:
+        wl = LineString([w["a"], w["b"]])
+        if wl.length == 0 or not wl.intersects(strip):
+            walls.append(w)
+            continue
+        wx, wy = w["b"][0] - w["a"][0], w["b"][1] - w["a"][1]
+        cos = abs(dx * wx + dy * wy) / (math.hypot(dx, dy) * math.hypot(wx, wy))
+        along = math.degrees(math.acos(min(1.0, cos))) <= WALL_CUT_MAX_ANGLE_DEG
+        if not along and not strip.contains(wl):
+            walls.append(w)
+            continue
+        rest = wl.difference(strip)
+        parts = getattr(rest, "geoms", [rest])
+        pieces = [g for g in parts if g.geom_type == "LineString" and g.length > 0.05]
+        removed += wl.length - sum(g.length for g in pieces)
+        for k, g in enumerate(pieces):
+            (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]
+            n += 1
+            walls.append(
+                {
+                    **w,
+                    "id": w["id"] if k == 0 else f"{w['id']}.{k}",
+                    "a": [round(x0, 3), round(y0, 3)],
+                    "b": [round(x1, 3), round(y1, 3)],
+                    "provenance": {"source": "corrected", "confidence": 1.0},
+                }
+            )
+    if removed < 0.01:
+        raise ValueError("no wall along that line: click the two ends of the stretch of wall to remove")
+    fd["walls"] = walls
+    strip_ring = [[round(x, 3), round(y, 3)] for x, y in strip.exterior.coords]
+    fd = walkable_edit(fd, strip_ring, "add")
+    fd["_wall_removed_m"] = round(removed, 2)
     return fd
 
 

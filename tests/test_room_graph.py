@@ -274,3 +274,71 @@ def test_studio_lists_rooms_that_need_a_door_and_drops_stale_run_warnings(conver
         {"code": "SCALE_ESTIMATED", "ref": None, "message": "y"},
     ]
     assert [x["code"] for x in live_auto_warnings(auto, fd)] == ["SCALE_ESTIMATED"]
+
+
+def test_studio_remove_wall_cuts_only_the_stretch_and_joins_both_sides(converted):
+    """Remove wall (Studio): a room marked walkable next to the corridor (the C-B1 badminton court) is still
+    behind its wall. The walls along the clicked stretch are cut back to it, crossing walls stay, the strip
+    becomes walkable, and an edge across it is no longer blocked."""
+    import math
+
+    import pytest
+    from shapely.geometry import Point
+
+    from turn_mapper.studio.project import tidy_floor, walkable_edit, wall_remove
+    from turn_mapper.validate import walkable_geom
+
+    _, _, _, fd = _floor(converted)
+    walk = walkable_geom(fd)
+    rooms = {r["id"]: Polygon(r["polygon"]).buffer(0) for r in fd["rooms"]}
+
+    def sides(w, t=0.5, off=1.0):
+        L = math.dist(w["a"], w["b"])
+        ux, uy = (w["b"][0] - w["a"][0]) / L, (w["b"][1] - w["a"][1]) / L
+        m = (w["a"][0] + ux * L * t, w["a"][1] + uy * L * t)
+        return Point(m[0] - uy * off, m[1] + ux * off), Point(m[0] + uy * off, m[1] - ux * off)
+
+    def between(w):  # the room on the far side of a corridor wall, if any
+        p, q = sides(w)
+        for a, b in ((p, q), (q, p)):
+            if walk.contains(a):
+                return next((rid for rid, poly in rooms.items() if poly.contains(b)), None)
+        return None
+
+    w = max((x for x in fd["walls"] if between(x)), key=lambda x: math.dist(x["a"], x["b"]))
+    room = next(r for r in fd["rooms"] if r["id"] == between(w))
+    fd = walkable_edit(fd, room["polygon"], "add")  # "I also made it walkable"
+    fd.pop("_edited", None)
+    L = math.dist(w["a"], w["b"])
+    ux, uy = (w["b"][0] - w["a"][0]) / L, (w["b"][1] - w["a"][1]) / L
+    a = [w["a"][0] + ux * L * 0.3 - uy * 0.3, w["a"][1] + uy * L * 0.3 + ux * 0.3]  # clicked 0.3 m off
+    b = [w["a"][0] + ux * L * 0.7 - uy * 0.3, w["a"][1] + uy * L * 0.7 + ux * 0.3]
+    crossing = [x for x in fd["walls"] if x["id"] != w["id"]]
+    out = wall_remove(fd, a, b)
+    pieces = [x for x in out["walls"] if x["id"] == w["id"] or x["id"].startswith(w["id"] + ".")]
+    assert len(pieces) == 2
+    assert sum(math.dist(x["a"], x["b"]) for x in pieces) == pytest.approx(L * 0.6, abs=0.05)
+    assert out["_wall_removed_m"] >= L * 0.4 - 0.05
+    kept = {x["id"]: x for x in out["walls"]}
+    for x in crossing:  # walls across the line are not notched
+        if x["id"] in kept:
+            assert kept[x["id"]]["a"] == x["a"] and kept[x["id"]]["b"] == x["b"]
+    p, q = sides(w)
+    edge = {"id": "te", "from": "t1", "to": "t2", "length_m": 2.0, "type": "corridor", "bidirectional": True}
+
+    def errors_for(f):
+        f = json.loads(json.dumps(f))
+        f.pop("_wall_removed_m", None)
+        for nid, pt in (("t1", p), ("t2", q)):
+            f["graph"]["nodes"].append(
+                {"id": nid, "x": pt.x, "y": pt.y, "kind": "junction", "door_id": None}
+                | {"provenance": {"source": "manual"}}
+            )
+        f["graph"]["edges"].append(dict(edge, accessible=None, provenance={"source": "manual"}))
+        errs, _ = validate_floor(tidy_floor(f))
+        return {e.code for e in errs if e.ref == "te"}
+
+    assert errors_for(fd)  # blocked by the wall before
+    assert not errors_for(out)
+    with pytest.raises(ValueError):  # nothing to remove there
+        wall_remove(fd, [-50.0, -50.0], [-40.0, -50.0])

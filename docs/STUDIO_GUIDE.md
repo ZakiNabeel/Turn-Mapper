@@ -46,14 +46,19 @@ one is active; **Labels: OFF** means neither is available and rooms will be "Unl
 4. **Map** tab (fix the output; edits save and re-validate automatically):
    - `S` select / drag nodes · `N` add node (chains from the selected node) · `E` add edge · `D` add door
      (two clicks; a door node is added and linked to the nearest node) · `P` add place on a node ·
-     `V` draw an area that is **not walkable** (void, shaft) · `W` add walkable area · `Del` delete · `Ctrl+Z` undo;
+     `V` draw an area that is **not walkable** (void, shaft) · `W` add walkable area · `R` add room ·
+     `X` **remove wall** (click the two ends of a stretch of wall that is not really there, e.g. the open side
+     of a hall or a plan line: walls along it are cut to that stretch, crossing walls stay, the strip becomes
+     walkable) · `Del` delete · `Ctrl+Z` undo · `.` go to the next error;
    - select a room to set its label, name and category, make it non-walkable, or create a place for it;
    - doors: a **solid** line is a door swing read from a CAD PDF (confidence 0.95); a **dashed** line is a gap
      in the walls the pipeline took for a door (confidence 0.7) — check those first, they can be a missing wall.
      The door inspector says which it is.
 5. **Scale** tab: click two points with a known real distance (tape-measured on site), type metres; add more
    pairs as checks (residuals shown) → *Apply scale*. All geometry is rescaled; your edits are kept.
-6. **Check** tab: errors (block export) and warnings; click one to jump to it. Below them:
+6. **Check** tab: errors (block export), rooms without a door on the graph, and warnings; click one to jump to
+   it (zoomed, selected, ringed), or press `.` / *Go to next error*; the chosen issue offers *Edit on map* and
+   *Delete*. Below them:
    - **Floor links**: with two or more floors in a project, the floors of each building are first aligned by
      their wall drawings (shared building frame), then stairs, lifts and escalators on adjacent levels are paired
      by type and position (optimal matching, 8 m cap). A floor whose scale was only estimated is rescaled when
