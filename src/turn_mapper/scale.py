@@ -167,13 +167,18 @@ def _named_room_fit(rects: list[dict], e: dict) -> dict:
 
 def _typical_room_fit(rects: list[dict], e: dict) -> dict:
     L, W = sorted(_metres(e, "size"), reverse=True)
-    cand = [
-        ((L / r["L"] + W / r["W"]) / 2, r)
-        for r in rects
-        if 0.9 <= r["fill"] <= 1.1
-        and r["W"] >= 10
-        and abs((r["L"] / r["W"]) / (L / W) - 1) < TYPICAL_ASPECT_TOL
-    ]
+    if e.get("fit") == "long_side":
+        # only the room length is trusted (the drawn rooms do not have the measured length:width ratio):
+        # every rectangular room's long side is a candidate, and the largest agreeing group wins as usual
+        cand = [(L / r["L"], r) for r in rects if 0.9 <= r["fill"] <= 1.1 and r["W"] >= 10]
+    else:
+        cand = [
+            ((L / r["L"] + W / r["W"]) / 2, r)
+            for r in rects
+            if 0.9 <= r["fill"] <= 1.1
+            and r["W"] >= 10
+            and abs((r["L"] / r["W"]) / (L / W) - 1) < TYPICAL_ASPECT_TOL
+        ]
     best = None
     for s, _ in cand:
         group = [(t, r) for t, r in cand if abs(t / s - 1) < TYPICAL_CLUSTER_TOL]

@@ -65,3 +65,30 @@ Calibrated drawn door width: **1.99 m**. The four measured floors give B-GF 2.06
 1. **C-F4 corridor width and C-406 door width** (tape, wall to wall). They test the C fit directly.
 2. **One A classroom (for example A-201)**, length and width, to replace the A estimate.
 3. **B227-A:** which room on the plan it is (a photo of the door sign and the room), so the label can be matched.
+
+## Update 2026-11-30: A block from the classroom length
+
+On the team's instruction ("a normal classroom in A block is 30 by 20 feet"; scale A like B and C), A is now fitted
+from the **30 ft length only** (`typical_room` with `fit: long_side`): the A classrooms are drawn almost square, so
+the 30:20 ratio never matched. Same rule as before otherwise (largest group of rooms agreeing within 6 %, at least
+5 rooms, implied door 0.6–2.5 m). Run `runs/mf10` (all 14 floors):
+
+| floor | before (m/px) | **after (m/px)** | rooms agreeing | spread | implied drawn door |
+|---|---|---|---|---|---|
+| A-GF | 0.0602 calibrated estimate | **0.0529** measured rooms | 10 | 7.5 % | 1.74 m |
+| A-F1 | 0.0602 | **0.0541** | 8 | 6.9 % | 1.79 m |
+| A-F2 | 0.0602 | **0.0532** | 10 | 8.7 % | 1.75 m |
+| A-F3 | 0.0621 | **0.0532** | 13 | 6.8 % | 1.70 m |
+
+- Cross-checks disagree by a few per cent: the user's own two-point measurement on A-GF in Studio gave
+  0.0569 m/px (+7.6 % vs 0.0529), and the square A-1xx/2xx/3xx classrooms alone (long side 160–169 px) would give
+  about 0.056; the fit's largest group also contains the 171–173 px offices. The implied door (1.70–1.79 m) is
+  below the 1.94–2.06 m measured on B and C. **A's scale is therefore known to about ±7 %**, against about ±1–5 %
+  for B and C. One tape measurement of an A classroom (both sides, e.g. A-201) settles it.
+- A-F2 corridor (90 × 12 ft) check: −36 % (was −44 %); still a failed check for the reason given above.
+- Side effect: the venue door-width calibration now includes A, so C-B1 (estimate) and C-GF / C-F1 (transferred)
+  moved by −6 % (0.0621 → 0.0583, 0.0633 → 0.0594). Their transfer depends on the estimate they start from; a
+  measurement on C-GF or C-F1 would remove that dependence.
+- Venue checks unchanged: 182/182 floor pairs, 200/200 sampled routes (86 step-free). A-F1 Conference Hall → C-F2
+  C209: 289 m, 4.0 min.
+

@@ -30,6 +30,17 @@ def test_typical_room_needs_five_agreeing_rooms():
     assert not res["ok"] and "only 3 rooms" in res["reason"]
 
 
+def test_typical_room_long_side_ignores_the_drawn_ratio():
+    """fit: long_side (A block): rooms drawn square still give the scale from the measured 30 ft length."""
+    s = 0.055
+    square = [_rect(30 * FT / s * k, 29 * FT / s * k) for k in (0.98, 1.0, 1.0, 1.01, 1.02)]
+    e = {"method": "typical_room", "size_ft": [30, 20]}
+    assert not _typical_room_fit(square, e)["ok"]  # the 30:20 ratio never matches
+    res = _typical_room_fit(square, {**e, "fit": "long_side"})
+    assert res["ok"] and res["n_rooms"] == 5
+    assert res["m_per_px"] == pytest.approx(s, rel=0.02)
+
+
 def test_named_room_size_sets_the_scale(synth_paths):
     p, plan = synth_paths["basic"]
     cfg = single_image_config(str(p))

@@ -254,3 +254,9 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   (`validate.DOOR_ZONE_M`, walls on FAST are ~0.54 m thick); a floor that failed validation is re-checked with
   the current rules when it is opened. Laptop A-GF: the user re-ran it (estimate 0.027 m/px) and then set a
   two-point scale (0.0569 m/px), which is kept.
+- A block scaled from the 30 ft classroom length (`fit: long_side`, team instruction): A-GF 0.0529, A-F1 0.0541,
+  A-F2/A-F3 0.0532 m/px (8–13 rooms, spread 7–9 %), ±7 % vs the user's A-GF two-point (0.0569). `runs/mf10`.
+  Laptop Studio project: A-F1..A-F3, B-F2, C-B1, C-GF, C-F1 rescaled in place to mf10 (edits kept); A-GF keeps
+  the user's two-point scale. S4 weights found intact in the user's Downloads (`turn_seg_s4.zip` is the .pt,
+  sha256 3f38249e…) and copied to `weights/turn_seg.pt` on the laptop for Studio's learned/hybrid options.
+

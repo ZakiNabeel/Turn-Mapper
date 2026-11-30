@@ -42,7 +42,11 @@ floors:
 # adjusted by looking at A results.
 scale_evidence:
   A:
-    - {method: typical_room, size_ft: [30, 20]}
+    # 2026-11-30, team instruction ("a normal classroom in A block is 30 by 20 feet"; scale A like B and C).
+    # The A classrooms are drawn almost square (~160 x 160 px), so the 30:20 ratio never matches; the 30 ft
+    # length is used alone (fit: long_side). Cross-check: the user's own two-point measurement on A-GF in
+    # Studio gave 0.0569 m/px.
+    - {method: typical_room, size_ft: [30, 20], fit: long_side}
   B:
     - {method: typical_room, size_ft: [30, 24]}
     - {method: room_size, label: B-227A, size_ft: [35.78, 25.11], check_only: true}
