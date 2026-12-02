@@ -356,3 +356,10 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   25 links, 182/182 floor pairs, cross-floor 100/100 (49 step-free). C-503E/F had no route before.
 - Left for the user: C-GF s13 door; C-F5 s29 (plan: Mens' Washroom) named "C-514" by the user; B block.
 - Tests: tests/test_studio_repair.py (4). Suite 168 passed; ruff clean.
+
+## 2026-12-02 — CI red since 15 Nov: OpenCV 5.1
+
+- GitHub Actions failed on every push after 15 Nov (22 runs): `test_style_basic[doubleline]` gives 9 rooms
+  instead of 7. Last green run used opencv-python-headless 5.0.0.93; red runs install 5.1.0.95.
+  Reproduced locally by installing 5.1.0.95 (1 failed, 4 passed). Pinned `<5.1` in pyproject.toml.
+- TODO: find which 5.1 change splits doubleline rooms (morphology/connected components) and lift the pin.

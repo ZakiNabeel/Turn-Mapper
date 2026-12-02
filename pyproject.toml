@@ -9,7 +9,7 @@ description = "TURN module: floor plan -> navigation graph (.turnmap)"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
-  "opencv-python-headless>=4.9",
+  "opencv-python-headless>=4.9,<5.1",  # 5.1 splits rooms in the doubleline style (tests/test_generality.py); see SESSION_LOG 2026-12-02
   "scikit-image>=0.22",
   "scipy>=1.11",
   "shapely>=2.0",
