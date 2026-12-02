@@ -205,11 +205,23 @@ def publish(
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("venue_json", type=Path)
+    ap.add_argument(
+        "venue_json",
+        type=Path,
+        nargs="?",
+        help="a venue.json export; default: the newest studio_projects/*/exports/*/venue.json",
+    )
     ap.add_argument("--site", type=Path, default=Path("firebase_site"))
     ap.add_argument("--notes", default="")
     ap.add_argument("--only", nargs="*", help="building ids (A B C) or floor ids to publish")
     a = ap.parse_args()
+    if a.venue_json is None:
+        exports = Path("studio_projects").glob("*/exports/*/venue.json")
+        found = sorted(exports, key=lambda q: q.stat().st_mtime)
+        if not found:
+            raise SystemExit("no export found: in TURN Studio click Export → venue.json first")
+        a.venue_json = found[-1]
+        print(f"using the newest export: {a.venue_json}")
     r = publish(a.venue_json, a.site, a.notes, a.only)
     print("\n".join(r["changed"]) or "Unchanged, nothing to publish.")
     print(f"manifest: {r['manifest']}")

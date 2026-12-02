@@ -49,7 +49,7 @@ Each time maps change:
 
 ```powershell
 # 1. TURN Studio → Export → venue.json  (written to studio_projects/FAST-campus/exports/<time>/venue.json)
-python scripts/publish_maps.py studio_projects/FAST-campus/exports/<time>/venue.json --site firebase_site --notes "C-F5 doors fixed"
+python scripts/publish_maps.py --notes "C-F5 doors fixed"   # uses the newest export
 # 2. upload
 cd firebase_site
 npx firebase-tools deploy --only hosting --project turn-maps
