@@ -37,3 +37,4 @@ studio_projects/
 
 # local backups of Studio projects (private FAST data)
 studio_backups/
+firebase_site/
