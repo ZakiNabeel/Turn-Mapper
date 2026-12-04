@@ -104,7 +104,7 @@ def _resolve_file(name: str, config_path: Path) -> str:
 
 def load_venue_config(path: str | Path, input_file: str | None = None) -> VenueConfig:
     path = Path(path)
-    raw = yaml.safe_load(path.read_text())
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     src = raw.get("source", {}) or {}
     src_file = input_file or src.get("file")
     scale_ev = raw.get("scale_evidence") or {}

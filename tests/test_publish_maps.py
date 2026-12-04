@@ -36,3 +36,16 @@ def test_versions_only_change_with_content_and_files_match_manifest(converted, t
     assert f["version"] == 2 and not f["frameChanged"]
     assert (site / "public" / f["path"].replace("v2.json", "v1.json")).exists()
     assert json.loads((site / "firebase.json").read_text())["hosting"]["public"] == "public"
+
+
+def test_manifest_is_utf8_and_a_cp1252_one_is_rewritten(converted, tmp_path):
+    """Windows wrote the first manifests in its code page (an en dash became byte 0x96)."""
+    res, _ = converted["basic"]
+    site = tmp_path / "site"
+    pm.publish(Path(res.package), site)
+    mp = site / "public/maps/manifest.json"
+    m = json.loads(mp.read_bytes().decode("utf-8"))
+    m["buildings"][0]["name"] = "C Block – test"
+    mp.write_bytes(json.dumps(m, ensure_ascii=False).encode("cp1252"))
+    assert pm.publish(Path(res.package), site)["changed"] == []
+    assert json.loads(mp.read_bytes().decode("utf-8"))["buildings"][0]["name"] == "C Block – test"

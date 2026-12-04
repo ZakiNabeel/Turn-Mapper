@@ -84,13 +84,22 @@ def publish(
 ) -> dict:
     from turn_mapper.positioning_export import export as export_positioning
 
-    venue = json.loads(venue_json.read_text())
+    venue = json.loads(venue_json.read_text(encoding="utf-8"))
     site.mkdir(parents=True, exist_ok=True)
-    (site / "firebase.json").write_text(json.dumps(FIREBASE_JSON, indent=2))
+    (site / "firebase.json").write_text(json.dumps(FIREBASE_JSON, indent=2), encoding="utf-8")
     if not (site / ".firebaserc").exists():
-        (site / ".firebaserc").write_text(json.dumps({"projects": {"default": project}}, indent=2))
+        rc = json.dumps({"projects": {"default": project}}, indent=2)
+        (site / ".firebaserc").write_text(rc, encoding="utf-8")
     mpath = site / "public" / "maps" / "manifest.json"
-    manifest = json.loads(mpath.read_text()) if mpath.exists() else {"schema": 1, "buildings": []}
+    manifest = {"schema": 1, "buildings": []}
+    changed_encoding = False
+    if mpath.exists():  # older Windows runs wrote it in the local code page: read that too, rewrite as UTF-8
+        raw = mpath.read_bytes()
+        try:
+            manifest = json.loads(raw.decode("utf-8"))
+        except UnicodeDecodeError:
+            manifest = json.loads(raw.decode("cp1252"))
+            changed_encoding = True
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     changed: list[str] = []
     bnames = {b["id"]: b.get("name") or f"{b['id']} Block" for b in venue.get("buildings", [])}
@@ -108,7 +117,7 @@ def publish(
             b = next((x for x in manifest["buildings"] if x["id"] == b_id), None)
             if b is None:
                 manifest["buildings"].append(b := {"id": b_id, "name": bnames.get(bid, bid), "floors": []})
-            pkg = json.loads((out / "floors" / fid / "venue.package.json").read_text())
+            pkg = json.loads((out / "floors" / fid / "venue.package.json").read_text(encoding="utf-8"))
             content = _sha(_canon(pkg))
             f = next((x for x in b["floors"] if x["id"] == f_id), None)
             if f is not None and f.get("contentSha256") == content:
@@ -120,7 +129,7 @@ def publish(
             _put(site, path, data)
             frame_changed = False
             if f is not None:
-                old = json.loads((site / "public" / f["path"]).read_text())
+                old = json.loads((site / "public" / f["path"]).read_text(encoding="utf-8"))
                 frame_changed = any(abs(a - c) > 0.01 for a, c in zip(_size(old), _size(pkg), strict=True))
             img_rel = None
             img = images / Path((fd.get("image") or {}).get("file") or f"{fid}.png").name
@@ -160,7 +169,7 @@ def publish(
             src = out / bid / "venue.package.json"
             if not src.exists() or (only and bid not in only):
                 continue
-            pkg = json.loads(src.read_text())
+            pkg = json.loads(src.read_text(encoding="utf-8"))
             content = _sha(_canon(pkg))
             prev = b.get("package") or {}
             if prev.get("contentSha256") != content:
@@ -190,10 +199,11 @@ def publish(
             }
             changed.append(f"campus venue.json v{v}")
 
-    if changed:
-        manifest["updatedAt"] = now
+    if changed or changed_encoding:
+        if changed:
+            manifest["updatedAt"] = now
         mpath.parent.mkdir(parents=True, exist_ok=True)
-        mpath.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
+        mpath.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     index = site / "public" / "index.html"
     if not index.exists():
         index.write_text(
