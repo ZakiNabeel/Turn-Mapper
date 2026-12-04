@@ -411,7 +411,7 @@ function renderChecks() {
   const nx = h("button", { className: "primary wide" }, "Go to next error  (key: .)");
   nx.disabled = !(v.errors.length || need); nx.onclick = nextIssue;
   $("#checkSummary").appendChild(nx);
-  const fix = h("button", { className: "wide", title: "Removes letters read as walls inside rooms you drew, joins graph parts that routes cannot reach, deletes stray single nodes, renames places after rooms you renamed" }, "Repair floor (join loose parts, clear letters in drawn rooms)");
+  const fix = h("button", { className: "wide", title: "Removes letters read as walls inside rooms you drew, joins graph parts that routes cannot reach, deletes stray single nodes, renames places after rooms you renamed" }, "Repair floor (join loose parts, straighten routes, clear letters in drawn rooms)");
   fix.onclick = repairFloor;
   $("#checkSummary").appendChild(fix);
   if (!all.length) ul.appendChild(h("li", { className: "empty" }, "No issues."));
@@ -599,7 +599,7 @@ function render() {
       for (const e of fd.graph.edges) {
         const a = nodes[e.from], b = nodes[e.to]; if (!a || !b) continue;
         const at = { x1: toPx(a.x), y1: toPx(a.y), x2: toPx(b.x), y2: toPx(b.y) };
-        el("line", { ...at, class: "edge" + (e.type === "room" ? " room" : "") + (isSel("edge", e.id) ? " sel" : "") }, svg);
+        el("line", { ...at, class: "edge" + (e.type === "room" ? " room" : "") + (String(e.id).startsWith("st") ? " straight" : "") + (isSel("edge", e.id) ? " sel" : "") }, svg);
         el("line", { ...at, class: "edge hit", "data-kind": "edge", "data-id": e.id }, svg);
       }
       for (const n of fd.graph.nodes) el("circle", { cx: toPx(n.x), cy: toPx(n.y), r: (isSel("node", n.id) ? 7 : 5) / k,
@@ -738,6 +738,7 @@ async function repairFloor() {
   const x = r.repair;
   status(`Repaired: ${x.walls_removed} letter-walls removed (${x.wall_m} m), ${x.joined} part(s) joined, ${x.nodes_removed} stray node(s) removed` +
     (x.places_renamed ? `, ${x.places_renamed} place(s) renamed after their room` : "") +
+    (x.straight_edges ? `, ${x.straight_edges} straight edge(s) across open areas` : "") +
     (x.parts_left ? `, ${x.parts_left} part(s) could not be joined (see Check)` : "") + ". Ctrl+Z undoes it.");
 }
 async function walkableOp(polyM, op) {

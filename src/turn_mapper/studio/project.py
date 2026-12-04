@@ -627,7 +627,8 @@ class Studio:
         cw = clear_walls_inside_drawn_rooms(fdict)
         jl = join_loose_parts(fdict)
         names = sync_place_names(fdict)
-        fdict["_edited"] = bool(cw["walls"] or jl["joined"] or jl["removed"] or names)
+        st = add_straight_edges(fdict)
+        fdict["_edited"] = bool(cw["walls"] or jl["joined"] or jl["removed"] or names or st["added"])
         out = self.save_floor_json(pid, fid, fdict)
         rep = {
             "walls_removed": cw["walls"],
@@ -636,6 +637,7 @@ class Studio:
             "nodes_removed": len(jl["removed"]),
             "parts_left": len(jl["left"]),
             "places_renamed": len(names),
+            "straight_edges": st["added"],
         }
         return {**out, "repair": rep}
 

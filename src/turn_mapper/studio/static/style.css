@@ -132,3 +132,7 @@ dialog h3 { text-transform: none; font-size: 15px; color: var(--ink); letter-spa
 @keyframes issuepulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .15; } }
 #ov .edge.sel { stroke-width: 5; }
 #ov .door.sel { stroke-width: 7; }
+
+/* straight shortcuts added by Repair floor / export: drawn faint so the hand-drawn graph stays readable */
+#ov .edge.straight { stroke-opacity: .28; stroke-width: 1; }
+#ov .edge.straight.sel { stroke-opacity: 1; stroke-width: 5; }
