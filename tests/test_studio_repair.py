@@ -110,3 +110,16 @@ def test_room_cut_off_from_its_door_by_a_wall_gets_an_entry_node(converted):
     g = nx.Graph((e["from"], e["to"]) for e in fd["graph"]["edges"])
     dn = next(n for n in fd["graph"]["nodes"] if n.get("door_id") == door["id"])
     assert any(nx.has_path(g, dn["id"], n["id"]) for n in mine)
+
+
+def test_straight_edges_shorten_routes_and_stay_valid(converted):
+    from turn_mapper.studio.repair import add_straight_edges
+
+    fd = _fd(converted, "lshape")
+    before = len(fd["graph"]["edges"])
+    out = add_straight_edges(fd)
+    assert len(fd["graph"]["edges"]) == before + out["added"]
+    errs, _ = validate_floor(fd)
+    assert not errs
+    again = add_straight_edges(fd)  # rebuilt, not stacked
+    assert again["added"] == out["added"] and len(fd["graph"]["edges"]) == before + out["added"]

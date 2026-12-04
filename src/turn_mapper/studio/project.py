@@ -52,7 +52,7 @@ from ..room_graph import add_room_graphs
 from ..route import VenueGraph, venue_checks
 from ..segment import estimate_levels
 from ..validate import route_lengths, validate_floor
-from .repair import clear_walls_inside_drawn_rooms, join_loose_parts, sync_place_names
+from .repair import add_straight_edges, clear_walls_inside_drawn_rooms, join_loose_parts, sync_place_names
 
 OUTSIDE, M_WALL, M_FLOOR = 0, 1, 2
 MASK_RGB = {OUTSIDE: (255, 255, 255), M_WALL: (40, 40, 40), M_FLOOR: (120, 190, 240)}
@@ -781,6 +781,8 @@ class Studio:
 
     def export(self, pid: str, fmt: str, include_failed: bool = False) -> tuple[bytes, str, str]:
         floors = self._ready_floors(pid, include_failed)
+        for _, fdict in floors:  # straight shortcuts across open areas (derived, export only)
+            add_straight_edges(fdict)
         if not floors and fmt != "annotations":
             raise ValueError("no floor passes validation yet; fix the errors or export with include_failed")
         pdir = self.pdir(pid)

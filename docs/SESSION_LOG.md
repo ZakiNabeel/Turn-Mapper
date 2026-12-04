@@ -363,3 +363,14 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   instead of 7. Last green run used opencv-python-headless 5.0.0.93; red runs install 5.1.0.95.
   Reproduced locally by installing 5.1.0.95 (1 failed, 4 passed). Pinned `<5.1` in pyproject.toml.
 - TODO: find which 5.1 change splits doubleline rooms (morphology/connected components) and lift the pin.
+
+## 2026-12-04 — straight routes (zigzag through the triangle mesh)
+
+- Routes zigzagged in open areas: the graph there is a triangle mesh, so a route can only follow its edges.
+  Smoothing only our route output would not help the app (it routes on the package's edges).
+- `studio.repair.add_straight_edges`: shortcut edges between corridor/junction nodes ≤ 15 m apart when the
+  straight line stays walkable, crosses no wall, keeps clear of wall lines, and beats the graph's path by
+  ≥ 8%; shortest first against the updated graph; ids `st*`, rebuilt each time. Applied in Studio export
+  only, so hand-edited floor.json files are untouched. Doors/stairs/lifts/rooms unchanged.
+- FAST copy, 60 destination pairs per floor: route length −11.5%, turns >20° 5012 → 3521 (−30%),
+  0 validation errors on all 14 floors; ~0.1 s per floor. Suite 170 passed.

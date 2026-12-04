@@ -204,3 +204,59 @@ def sync_place_names(fd: dict) -> list[tuple[str, str, str]]:
             p["needs_review"] = False
             p["provenance"] = {"source": "corrected", "confidence": 1.0}
     return changed
+
+
+STRAIGHT_PREFIX = "st"  # edge ids of the straight shortcuts (derived: rebuilt on every export)
+
+
+def add_straight_edges(fd: dict, max_m: float = 15.0, min_gain: float = 0.08) -> dict:
+    """Straight shortcuts across open areas, so routes stop zigzagging through the triangle mesh.
+
+    Between two corridor or junction nodes up to ``max_m`` apart, an edge is added when the straight line
+    stays in the walkable area, crosses no wall, does not run along one (the same rules as
+    ``join_loose_parts``), and is at least ``min_gain`` shorter than the best path the graph already has.
+    Candidates go shortest first, each checked against the graph with the edges added so far, so a long
+    shortcut that short ones already straighten is not added. Doors, stairs, lifts and rooms are not
+    touched: routes still pass through doors. Earlier shortcuts are removed first (in place).
+    Returns {"added": count, "metres": total length}."""
+    g = fd["graph"]
+    g["edges"] = [e for e in g["edges"] if not str(e["id"]).startswith(STRAIGHT_PREFIX)]
+    pts = [n for n in g["nodes"] if n["kind"] in ("corridor", "junction")]
+    G = nx.Graph()
+    for e in g["edges"]:
+        if e.get("type") != "room":
+            G.add_edge(e["from"], e["to"], w=float(e.get("length_m") or 0.0))
+    ctx = _ctx(fd)
+    cand = []
+    for i, a in enumerate(pts):
+        for b in pts[i + 1 :]:
+            d = math.dist((a["x"], a["y"]), (b["x"], b["y"]))
+            if 0.5 < d <= max_m and not G.has_edge(a["id"], b["id"]):
+                cand.append((d, a, b))
+    cand.sort(key=lambda c: c[0])
+    added, metres = 0, 0.0
+    for d, a, b in cand:
+        if a["id"] not in G or b["id"] not in G:
+            continue
+        try:
+            via = nx.dijkstra_path_length(G, a["id"], b["id"], weight="w")
+        except nx.NetworkXNoPath:
+            continue
+        if via <= d * (1 + min_gain) or not _segment_ok(a, b, ctx):
+            continue
+        added += 1
+        metres += d
+        G.add_edge(a["id"], b["id"], w=d)
+        g["edges"].append(
+            {
+                "id": f"{STRAIGHT_PREFIX}{added}",
+                "from": a["id"],
+                "to": b["id"],
+                "length_m": round(d, 3),
+                "type": "corridor",
+                "bidirectional": True,
+                "accessible": None,
+                "provenance": {"source": "auto", "confidence": 0.7},
+            }
+        )
+    return {"added": added, "metres": round(metres, 1)}
