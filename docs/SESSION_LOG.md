@@ -374,3 +374,14 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   only, so hand-edited floor.json files are untouched. Doors/stairs/lifts/rooms unchanged.
 - FAST copy, 60 destination pairs per floor: route length −11.5%, turns >20° 5012 → 3521 (−30%),
   0 validation errors on all 14 floors; ~0.1 s per floor. Suite 170 passed.
+
+## 2026-12-05 — final validation on the hand-corrected FAST maps
+
+- Laptop Studio project (all 14 floors hand-corrected), exported here; `turn-mapper validate`: PASSED,
+  0 errors on 14/14. 386 rooms, 504 doors, 412 destinations, 3,231 nodes; links 19 stairs / 12 lifts /
+  5 walkways. 182/182 floor pairs; 500/500 random destination routes (459/459 cross-floor), median 158 m,
+  p90 272 m; step-free 303/500. Rooms without a door: B-GF 2, B-F2 4. Numbers written to the report
+  (Table 7.x paragraph and executive summary).
+- Supabase `turn-maps` (private bucket, sign-ups off, read policy for 3 UIDs, 66 objects, UTF-8 manifest);
+  signed-out, key-only and public-URL requests refused. Firebase site still public until
+  `firebase hosting:disable` is run on the laptop.
