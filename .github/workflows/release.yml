@@ -1,0 +1,30 @@
+name: release
+# CD: pushing a version tag (v*) re-runs the checks, builds the installable package and publishes a
+# GitHub Release with the wheel, the source archive and the map contract (schema + fixtures).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: pip install -e ".[dev]" build
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+      - run: python -m build
+      - run: zip -r dist/turnmap-contract.zip contract
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then flag="--notes-file $notes"; else flag="--generate-notes"; fi
+          gh release create "$GITHUB_REF_NAME" dist/* --title "TURN-Mapper $GITHUB_REF_NAME" $flag
