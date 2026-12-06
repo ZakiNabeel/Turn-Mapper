@@ -1,6 +1,7 @@
 """Acceptance tests for requirements not covered by a stage test (docs/mideval/03_REQUIREMENTS.md)."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -55,5 +56,7 @@ def test_no_private_data_in_git():
         for f in files
         if f.startswith(("samples/private/", "data/", "weights/", "runs/"))
         or f.endswith((".pt", ".pth", ".ckpt", ".pdf", ".zip"))
+        # pictures of real FAST floors (A-GF, C-F3, ...) are private too, even as documentation figures
+        or (f.endswith((".png", ".jpg", ".jpeg")) and re.search(r"[ABC][-_](GF|B1|F[0-9])", f))
     ]
     assert not bad, bad

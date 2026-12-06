@@ -25,8 +25,7 @@ C block is the main testing building (team decision), so it became a **developme
 
 "Graph components > 1" means some destinations are reported as not reachable. They're listed as warnings in the QA report for a human to fix: rooms whose doors aren't drawn, cubicle clusters, stair halls behind closed doors.
 
-![C-F3 routes](img/result_C-F3_routes.png)
-![C-F5 (re-exported JPEG with highlight)](img/result_C-F5_overlay.png)
+*(Image of a FAST floor removed from the public repository on 6 Dec 2026: FAST has not approved publishing its plans. The figure is kept privately by the module owner.)*
 
 ## What changed (all generic: no FAST-specific code)
 

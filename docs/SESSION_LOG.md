@@ -385,3 +385,12 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
 - Supabase `turn-maps` (private bucket, sign-ups off, read policy for 3 UIDs, 66 objects, UTF-8 manifest);
   signed-out, key-only and public-URL requests refused. Firebase site still public until
   `firebase hosting:disable` is run on the laptop.
+
+## 2026-12-06 — FAST screenshots removed from the public repository
+
+- Removed 7 documentation figures that showed real FAST floors (docs/img: proto_A_GF, proto_B_F1,
+  result_A-F1_overlay, result_B-F1_overlay, result_C-F3_routes, result_C-F4_routes, result_C-F5_overlay);
+  the three results/inventory docs now carry a note instead. They remain in git history (not rewritten, so
+  cited commit ids stay valid).
+- `test_no_private_data_in_git` now also fails on any tracked image named after a FAST floor (A-GF, C-F3, …).
+- Report: release tags still to be pushed from the laptop (PowerShell `bash` starts WSL, not Git Bash).

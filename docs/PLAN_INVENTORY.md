@@ -43,8 +43,7 @@ Total: **14 routable floors** (A: 4, B: 3, C: 7) + 1 site plan.
 
 A 40-line OpenCV script: floor = grey 226–240, walls = grey 120–205, connected components of floor pixels, largest component = corridor, skeleton of the corridor.
 
-![A block ground floor](img/proto_A_GF.png)
-![B block first floor](img/proto_B_F1.png)
+*(Image of a FAST floor removed from the public repository on 6 Dec 2026: FAST has not approved publishing its plans. The figure is kept privately by the module owner.)*
 
 What it showed:
 
