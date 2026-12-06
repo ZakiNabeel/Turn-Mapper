@@ -399,3 +399,16 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   "TURN-Mapper v0.5.0" with turn_mapper-0.5.0 wheel + sdist + turnmap-contract.zip. Report §9.4 and §7.3.5
   (Supabase details) updated.
 - Firebase Hosting turn-maps disabled by the owner (6 Dec): manifest, floor and venue URLs now fail. Report wording updated (§7.3.5, §9.4, Table 9.6, Form 13).
+
+## 2026-12-06 — B-block walkways re-attached; report figures from Studio
+
+- The Studio project stores the level-2 drawing as floor id B-F1 and the level-1 drawing as B-F2 (the PDF has
+  them in the other order; the owner set the levels by hand). The walkways still used the ids, so A level 1
+  joined B level 2. Fixed in the laptop project (backup `project.before-walkway-fix-20261206.json`):
+  A-F1/C-F1 <-> B-F2 (level 1), A-F2/C-F2 <-> B-F1 (level 2).
+- Final check re-run (export -> validate -> 500 POI pairs, seed 2026): PASSED 14/14; 500/500 (459/459
+  cross-floor); median 161 m (was 158), p90 269 m (was 272); step-free 303/500; links 19/12/5 unchanged.
+  The unfixed copy reproduces the 5 Dec numbers exactly.
+- Known: configs/venues/fast_isb.yaml still maps B-F1 to the level-2 image; fix with the FYP-2 rerun.
+- Report figures 7.1–7.3, 7.5, 7.6 captured with Playwright from a copy of the Studio project (before =
+  auto.json, after = floor.json); A-GF's automatic map came from a hybrid-segmenter Studio run.
