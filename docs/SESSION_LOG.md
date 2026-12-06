@@ -394,3 +394,7 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   cited commit ids stay valid).
 - `test_no_private_data_in_git` now also fails on any tracked image named after a FAST floor (A-GF, C-F3, …).
 - Report: release tags still to be pushed from the laptop (PowerShell `bash` starts WSL, not Git Bash).
+- Tags v0.1.0–v0.5.0 pushed from the laptop (PowerShell). GitHub made no tag events (more than three tags in
+  one push), so release.yml was started on v0.5.0 with workflow_dispatch: run 47632058112 green; release
+  "TURN-Mapper v0.5.0" with turn_mapper-0.5.0 wheel + sdist + turnmap-contract.zip. Report §9.4 and §7.3.5
+  (Supabase details) updated.
