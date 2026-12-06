@@ -398,3 +398,4 @@ correct 8–10 B/C floors in Studio and export training annotations (S3); try St
   one push), so release.yml was started on v0.5.0 with workflow_dispatch: run 47632058112 green; release
   "TURN-Mapper v0.5.0" with turn_mapper-0.5.0 wheel + sdist + turnmap-contract.zip. Report §9.4 and §7.3.5
   (Supabase details) updated.
+- Firebase Hosting turn-maps disabled by the owner (6 Dec): manifest, floor and venue URLs now fail. Report wording updated (§7.3.5, §9.4, Table 9.6, Form 13).
